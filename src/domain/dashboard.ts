@@ -16,6 +16,7 @@ interface EventoParaTexto {
   ficha: { codigo: string } | null
   lote: { codigo: string } | null
   paciente: { nome: string } | null
+  campo?: string | null
 }
 
 /** "Ficha FIC-0317 validada", "Lote DEM-012 recebido"... Tipo desconhecido volta como veio. */
@@ -35,6 +36,7 @@ export function descreverEvento(e: EventoParaTexto): string {
     case 'FICHA_RECUSADA': return `Ficha ${ficha} recusada`
     case 'VINCULO_CONFIRMADO': return `Vínculo da ficha ${ficha} confirmado`
     case 'CONSULTA': return e.paciente ? `Prontuário de ${e.paciente.nome} consultado` : 'Prontuário consultado'
+    case 'CADASTRO_ALTERADO': return e.campo ? `Cadastro alterado: ${e.campo}` : 'Cadastro alterado'
     default: return e.tipo
   }
 }

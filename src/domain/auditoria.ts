@@ -14,6 +14,7 @@ export type TipoEventoApi =
   | 'FICHA_RECUSADA'
   | 'VINCULO_CONFIRMADO'
   | 'CONSULTA'
+  | 'CADASTRO_ALTERADO'
 
 export interface InfoTipoEvento {
   rotulo: string
@@ -32,7 +33,8 @@ export const TIPOS_EVENTO: Record<TipoEventoApi, InfoTipoEvento> = {
   FICHA_VALIDADA: { rotulo: 'Ficha validada', classe: 'selo--sucesso' },
   FICHA_RECUSADA: { rotulo: 'Ficha recusada', classe: 'selo--perigo' },
   VINCULO_CONFIRMADO: { rotulo: 'Vínculo confirmado', classe: 'selo--sucesso' },
-  CONSULTA: { rotulo: 'Consulta', classe: 'selo--neutro' }
+  CONSULTA: { rotulo: 'Consulta', classe: 'selo--neutro' },
+  CADASTRO_ALTERADO: { rotulo: 'Cadastro alterado', classe: 'selo--info' }
 }
 
 export const OPCOES_TIPO_EVENTO = (Object.keys(TIPOS_EVENTO) as TipoEventoApi[]).map(valor => ({

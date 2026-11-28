@@ -316,7 +316,7 @@ export interface ColaboradorApi {
 }
 
 export function buscarColaboradores(busca: string): Promise<ColaboradorApi[]> {
-  return requisitar<ColaboradorApi[]>(`/colaboradores?busca=${encodeURIComponent(busca)}`)
+  return requisitar<ColaboradorApi[]>(`/colaboradores?ativo=true&busca=${encodeURIComponent(busca)}`)
 }
 
 export function cadastrarColaborador(nome: string): Promise<ColaboradorApi> {
@@ -441,6 +441,7 @@ export interface TransfusaoApi {
   testesPai: string
   provaCruzada: string
   destino: string | null
+  instituicaoDestino?: string | null
   responsavelLiberacao: string | null
   origem: OrigemApi
 }
