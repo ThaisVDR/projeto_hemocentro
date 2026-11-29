@@ -6,7 +6,7 @@ import { EstadoCampo } from '@/domain/revisao'
 export const ESTADOS_CAMPO: { estado: EstadoCampo; icone: Component; rotulo: string }[] = [
   { estado: 'sugerido', icone: Sparkles, rotulo: 'Sugerido pela IA: conferir com o original' },
   { estado: 'conferido', icone: Check, rotulo: 'Conferido com o original' },
-  { estado: 'editado', icone: Pencil, rotulo: 'Preenchido ou corrigido na revisão' },
+  { estado: 'editado', icone: Pencil, rotulo: 'Editado na revisão (passe o mouse para ver o original)' },
   { estado: 'incerto', icone: AlertCircle, rotulo: 'Leitura incerta: bloqueia a aprovação' },
   { estado: 'vazio', icone: Circle, rotulo: 'Ainda não preenchido' },
   { estado: 'nao_consta', icone: Minus, rotulo: 'Em branco no original' }

@@ -9,12 +9,13 @@
 
 <script lang="ts">
 import { defineComponent } from 'vue'
+import { Database } from '@lucide/vue'
 import { ESTADOS_CAMPO } from './estadosCampo'
 
 export default defineComponent({
   name: 'LegendaEstados',
   setup() {
-    return { estados: ESTADOS_CAMPO }
+    return { estados: [{ estado: 'banco', icone: Database, rotulo: 'Do cadastro do paciente' }, ...ESTADOS_CAMPO] }
   }
 })
 </script>
@@ -43,9 +44,20 @@ export default defineComponent({
   color: var(--cor-texto-fraco);
 }
 
-.legenda-estados__item--conferido svg,
-.legenda-estados__item--editado svg {
+.legenda-estados__item--conferido svg {
   color: var(--cor-sucesso);
+}
+
+.legenda-estados__item--editado svg {
+  color: var(--cor-info);
+}
+
+.legenda-estados__item--sugerido svg {
+  color: #7c3aed;
+}
+
+.legenda-estados__item--banco svg {
+  color: var(--cor-alerta);
 }
 
 .legenda-estados__item--incerto svg {

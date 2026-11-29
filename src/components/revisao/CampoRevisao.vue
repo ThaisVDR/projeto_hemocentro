@@ -1,9 +1,10 @@
 <template>
-  <div class="campo" :class="`campo--${campo.estado}`">
+  <div class="campo" :class="[`campo--${campo.estado}`, { 'campo--banco': origem === 'banco' }]">
     <div class="campo__rotulo">
       <label :for="id">{{ campo.rotulo }}</label>
       <span class="campo__icone" :title="descricaoEstado">
         <component :is="icone" :size="14" />
+        <template v-if="origem === 'sugerido'">Sugestão da IA</template>
       </span>
     </div>
 
@@ -46,12 +47,20 @@
     </div>
 
     <p class="campo__nota">{{ nota }}</p>
+
+    <div v-if="origem === 'editado' && (valorBanco || campo.original)" class="campo__origem">
+      {{ valorBanco ? 'Cadastro' : 'IA leu' }}: <b>{{ exibir(valorBanco ?? campo.original?.valor) }}</b>
+      <button type="button" @click="valorBanco ? $emit('atualizar', valorBanco) : $emit('desfazer-edicao')">
+        Desfazer
+      </button>
+    </div>
   </div>
 </template>
 
 <script lang="ts">
 import { computed, defineComponent, PropType } from 'vue'
-import { Check, Minus, Undo2 } from '@lucide/vue'
+import { Check, Database, Minus, Undo2 } from '@lucide/vue'
+import { formatarData } from '@/utils/formatacao'
 import { CampoRevisavel } from '@/domain/revisao'
 import CampoData from '@/components/CampoData.vue'
 import { estadoCampo } from './estadosCampo'
@@ -71,14 +80,23 @@ export default defineComponent({
   props: {
     campo: { type: Object as PropType<CampoRevisavel>, required: true },
     tipo: { type: String, default: 'text' },
-    opcoes: { type: Array as PropType<OpcaoCampo[]>, default: undefined }
+    opcoes: { type: Array as PropType<OpcaoCampo[]>, default: undefined },
+    // Valor no cadastro do paciente vinculado: igual ao do campo = origem "cadastro" (fundo amarelo)
+    valorBanco: { type: String, default: undefined }
   },
-  emits: ['atualizar', 'confirmar', 'desfazer-conferencia', 'nao-consta', 'desfazer-nao-consta', 'foco'],
+  emits: ['atualizar', 'confirmar', 'desfazer-conferencia', 'nao-consta', 'desfazer-nao-consta', 'desfazer-edicao', 'foco'],
   setup(props, { emit }) {
     const id = `campo-${++contador}`
 
-    const icone = computed(() => estadoCampo(props.campo.estado).icone)
-    const descricaoEstado = computed(() => estadoCampo(props.campo.estado).rotulo)
+    const origem = computed(() =>
+      props.valorBanco && props.campo.valor === props.valorBanco ? 'banco' : props.campo.estado
+    )
+    const icone = computed(() => origem.value === 'banco' ? Database : estadoCampo(props.campo.estado).icone)
+    const descricaoEstado = computed(() =>
+      origem.value === 'banco' ? 'Do cadastro do paciente' : estadoCampo(props.campo.estado).rotulo
+    )
+    const exibir = (v?: string | null) => !v ? 'vazio'
+      : props.opcoes?.find(o => o.valor === v)?.rotulo ?? (props.tipo === 'date' ? formatarData(v) : v)
 
     const nota = computed(() => {
       const pagina = `p. ${props.campo.pagina}`
@@ -100,13 +118,14 @@ export default defineComponent({
       emit('atualizar', (evento.target as HTMLInputElement | HTMLSelectElement).value)
     }
 
-    return { id, icone, descricaoEstado, nota, podeConfirmar, aoAlterar }
+    return { id, origem, icone, descricaoEstado, exibir, nota, podeConfirmar, aoAlterar }
   }
 })
 </script>
 
 <style scoped>
 .campo {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -127,9 +146,76 @@ export default defineComponent({
   cursor: help;
 }
 
-.campo--conferido .campo__icone,
-.campo--editado .campo__icone {
+/* Origem do valor: cor + ícone (o ícone ajuda quem não distingue as cores) */
+.campo--conferido .campo__icone {
   color: var(--cor-sucesso);
+}
+
+.campo--conferido :deep(input),
+.campo--conferido :deep(select) {
+  border-color: var(--cor-sucesso);
+}
+
+.campo--sugerido .campo__icone {
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f1ebfe;
+  color: #6d28d9;
+  font-size: 11px;
+}
+
+.campo--sugerido :deep(input),
+.campo--sugerido :deep(select) {
+  border-color: #a78bfa;
+}
+
+.campo--editado .campo__icone {
+  color: var(--cor-info);
+}
+
+.campo--editado:not(.campo--banco) :deep(input),
+.campo--editado:not(.campo--banco) :deep(select) {
+  border-color: var(--cor-info);
+}
+
+.campo.campo--banco .campo__icone {
+  color: var(--cor-alerta);
+}
+
+.campo--banco :deep(input),
+.campo--banco :deep(select) {
+  background: #fff8db;
+}
+
+.campo__origem {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra);
+  font-size: 12px;
+}
+
+.campo:hover .campo__origem,
+.campo:focus-within .campo__origem {
+  display: flex;
+}
+
+.campo__origem button {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--cor-info);
+  cursor: pointer;
 }
 
 .campo--incerto .campo__icone {

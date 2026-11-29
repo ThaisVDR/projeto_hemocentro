@@ -23,6 +23,8 @@ export interface Conferencia {
 
 export interface CampoRevisavel extends Conferencia {
   valor: string | null
+  /** Como o campo estava antes da primeira edição na revisão ("IA leu: X" e desfazer). */
+  original?: { valor: string | null; estado: EstadoCampo }
 }
 
 export interface IdentificacaoRevisao {
@@ -146,9 +148,17 @@ export interface FichaEmRevisao {
 }
 
 export function editarCampo(campo: CampoRevisavel, valor: string): void {
+  if (!campo.original) campo.original = { valor: campo.valor, estado: campo.estado }
   const vazio = valor.trim() === ''
   campo.valor = vazio ? null : valor
   campo.estado = vazio ? 'vazio' : 'editado'
+}
+
+// Volta o campo ao que a IA leu, antes da edição.
+export function desfazerEdicao(campo: CampoRevisavel): void {
+  if (!campo.original) return
+  Object.assign(campo, campo.original)
+  delete campo.original
 }
 
 // Registra que o campo está em branco no documento original.
