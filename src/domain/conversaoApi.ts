@@ -1,4 +1,4 @@
-import { AlteracaoApi, FichaDetalheApi, KitExtraidoApi } from '@/services/api'
+import { AlteracaoApi, FichaDetalheApi, FichaExtraidaApi, KitExtraidoApi } from '@/services/api'
 import { normalizarAboRh, normalizarRaca, traduzirAboRh } from './traducao'
 import { ANTIGENOS_FICHA_FENOTIPAGEM, extrairAnticorpos, Fenotipo, Reacao, REACOES } from './fenotipo'
 import { lerCodigoRacaCor } from './resumoImunohematologico'
@@ -71,12 +71,39 @@ function preencherKit(pesquisa: PesquisaBioRadRevisao, kit: KitExtraidoApi): voi
   if (pesquisa.reacoes.some(r => r.coombs || r.enzima || r.frio)) pesquisa.reacoesConferencia.estado = 'sugerido'
 }
 
-// Qual pesquisa do backend aparece na página 4 da revisão: a primeira com grupo ou Rh.
-export function indicePesquisaPrincipal(detalhe: FichaDetalheApi): number | null {
-  const pesquisas = detalhe.dados?.pesquisas ?? []
-  if (pesquisas.length === 0) return null
-  const comGrupo = pesquisas.findIndex(x => x.gs || x.rh)
-  return comGrupo >= 0 ? comGrupo : 0
+const pesquisaVazia = () => criarFichaVazia().imunohematologias[0]
+
+// Uma pesquisa da página 4 lida pela IA → card da tela (indice = posição dela no backend).
+function pesquisaDaExtracao(lida: FichaExtraidaApi['pesquisas'][number], indice: number): ImunohematologiaRevisao {
+  const ih = { ...pesquisaVazia(), indice }
+  sugerir(ih.grupoSanguineo, lida.gs)
+  sugerir(ih.fatorRh, textoFatorRh(lida.rh))
+  sugerirTeste(ih.tad, lida.tad)
+  sugerirTeste(ih.pai, lida.pai)
+  sugerirTeste(ih.autocontrole, lida.autocontrole)
+  sugerir(ih.dataExame, lida.dataPesquisa)
+  sugerir(ih.responsavelTecnico, lida.responsavel)
+  sugerir(ih.dFraco, lida.dFraco)
+  sugerirTeste(ih.dcScreening, lida.dcScreening)
+  sugerir(ih.amostra, lida.amostra)
+  sugerir(ih.metodologia, lida.metodologia)
+  sugerir(ih.observacao, lida.observacao)
+
+  // Fenotipagem lida pela IA → grade da tela. Resultado fora da lista (0, w, 1+ a 4+, nt, NR) fica de fora.
+  for (const { antigeno, resultado } of lida.fenotipagem ?? []) {
+    if ((REACOES as string[]).includes(resultado)) ih.fenotipo[antigenoNaTela(antigeno)] = resultado as Reacao
+  }
+  if (Object.keys(ih.fenotipo).length > 0) ih.fenotipoConferencia.estado = 'sugerido'
+
+  // Anticorpos: uma linha por anticorpo, com data e classe (pesquisa da página 4).
+  // Fichas antigas sem a lista: monta a partir do texto da especificidade ("Anti-E, Anti-c").
+  ih.anticorpos = lida.anticorpos?.length
+    ? lida.anticorpos.map(a => ({ data: a.data, especificidade: a.especificidade, classe: a.classe }))
+    : extrairAnticorpos(lida.especificidade || lida.interpretacao).map(especificidade => ({
+      data: null, especificidade, classe: null
+    }))
+  if (ih.anticorpos.length > 0) ih.anticorposConferencia.estado = 'sugerido'
+  return ih
 }
 
 export function fichaDaExtracao(detalhe: FichaDetalheApi): FichaEmRevisao {
@@ -114,46 +141,19 @@ export function fichaDaExtracao(detalhe: FichaDetalheApi): FichaEmRevisao {
     ficha.transfusoesConferencia.estado = 'sugerido'
   }
 
-  const ih = ficha.imunohematologia
-  const indice = indicePesquisaPrincipal(detalhe)
-  const principal = indice === null ? undefined : extracao.pesquisas[indice]
-  if (principal) {
-    sugerir(ih.grupoSanguineo, principal.gs)
-    sugerir(ih.fatorRh, textoFatorRh(principal.rh))
-    sugerirTeste(ih.tad, principal.tad)
-    sugerirTeste(ih.pai, principal.pai)
-    sugerirTeste(ih.autocontrole, principal.autocontrole)
-    sugerir(ih.dataExame, principal.dataPesquisa)
-    sugerir(ih.responsavelTecnico, principal.responsavel)
-    sugerir(ih.dFraco, principal.dFraco)
-    sugerirTeste(ih.dcScreening, principal.dcScreening)
-    sugerir(ih.amostra, principal.amostra)
-    sugerir(ih.metodologia, principal.metodologia)
-    sugerir(ih.observacao, principal.observacao)
-  }
-    // Fenotipagem lida pela IA → grade da tela. Resultado fora da lista (0, w, 1+ a 4+, nt, NR) fica de fora.
-  for (const { antigeno, resultado } of principal?.fenotipagem ?? []) {
-    if ((REACOES as string[]).includes(resultado)) ih.fenotipo[antigenoNaTela(antigeno)] = resultado as Reacao
-  }
-  if (Object.keys(ih.fenotipo).length > 0) ih.fenotipoConferencia.estado = 'sugerido'
-
-  // Páginas 2 e 3: cada folha Bio-Rad lida pela IA preenche a seção do mesmo tipo.
-  for (const pesquisa of ficha.pesquisas) {
-    const kit = (extracao.kits ?? []).find(k => k.tipo === TIPO_DO_KIT[pesquisa.documento])
-    if (kit) preencherKit(pesquisa, kit)
+  // Páginas 2 e 3: cada folha Bio-Rad lida pela IA vira um card do mesmo tipo (o 1º de cada tipo já existe).
+  const usadas = new Set<PesquisaBioRadRevisao>()
+  for (const kit of extracao.kits ?? []) {
+    const vazia = criarFichaVazia().pesquisas.find(p => TIPO_DO_KIT[p.documento] === kit.tipo)
+    if (!vazia) continue
+    const alvo = ficha.pesquisas.find(p => p.documento === vazia.documento && !usadas.has(p)) ?? vazia
+    if (alvo === vazia) ficha.pesquisas.push(vazia)
+    usadas.add(alvo)
+    preencherKit(alvo, kit)
   }
 
-
-  // Anticorpos: uma linha por anticorpo, com data e classe (pesquisa da página 4).
-  // Fichas antigas sem a lista: monta a partir do texto da especificidade ("Anti-E, Anti-c").
-  ih.anticorpos = !principal
-    ? []
-    : principal.anticorpos?.length
-      ? principal.anticorpos.map(a => ({ data: a.data, especificidade: a.especificidade, classe: a.classe }))
-      : extrairAnticorpos(principal.especificidade || principal.interpretacao).map(especificidade => ({
-        data: null, especificidade, classe: null
-      }))
-  if (ih.anticorpos.length > 0) ih.anticorposConferencia.estado = 'sugerido'
+  // Página 4: uma pesquisa por card, na ordem do backend.
+  if (extracao.pesquisas.length) ficha.imunohematologias = extracao.pesquisas.map(pesquisaDaExtracao)
   return ficha
 }
 
@@ -261,22 +261,22 @@ const CAMPOS_PESQUISA: Record<CampoPesquisa, string> = {
   responsavelTecnico: 'responsavel'
 }
 
-function valorDaPesquisa(ficha: FichaEmRevisao, campo: CampoPesquisa): string | null {
-  const texto = ficha.imunohematologia[campo].valor?.trim() || null
+function valorDaPesquisa(ih: ImunohematologiaRevisao, campo: CampoPesquisa): string | null {
+  const texto = ih[campo].valor?.trim() || null
   return campo === 'fatorRh' && texto ? texto.toUpperCase() : texto
 }
 
 // Grade da tela → lista do backend, só com os antígenos preenchidos, na ordem da ficha.
-function fenotipagemParaApi(ficha: FichaEmRevisao) {
-  const fenotipo = ficha.imunohematologia.fenotipo
+function fenotipagemParaApi(ih: ImunohematologiaRevisao) {
+  const fenotipo = ih.fenotipo
   return ANTIGENOS_FICHA_FENOTIPAGEM
     .filter(antigeno => fenotipo[antigeno])
     .map(antigeno => ({ antigeno: ANTIGENO_NO_BACKEND[antigeno] ?? antigeno, resultado: fenotipo[antigeno] as string }))
 }
 
 // Tabela de anticorpos da tela → lista do backend (só as linhas com especificidade).
-function anticorposParaApi(ficha: FichaEmRevisao) {
-  return ficha.imunohematologia.anticorpos
+function anticorposParaApi(ih: ImunohematologiaRevisao) {
+  return ih.anticorpos
     .filter(anticorpo => anticorpo.especificidade?.trim())
     .map(anticorpo => ({
       especificidade: (anticorpo.especificidade as string).trim(),
@@ -285,8 +285,9 @@ function anticorposParaApi(ficha: FichaEmRevisao) {
     }))
 }
 
-export function alteracoesDaImunohematologia(
-  antes: FichaEmRevisao, agora: FichaEmRevisao, indice: number | null
+// Uma pesquisa da página 4: só os campos alterados, ou a pesquisa inteira se ainda não existe no backend.
+function alteracoesDaPesquisa(
+  antes: ImunohematologiaRevisao, agora: ImunohematologiaRevisao, indice: number
 ): AlteracaoApi[] {
   const campos = Object.keys(CAMPOS_PESQUISA) as CampoPesquisa[]
   const mudaram = campos.filter(campo => valorDaPesquisa(agora, campo) !== valorDaPesquisa(antes, campo))
@@ -298,10 +299,10 @@ export function alteracoesDaImunohematologia(
 
   if (mudaram.length === 0 && !mudouFenotipagem && !mudouAnticorpos) return []
 
-  if (indice === null) {
+  if (agora.indice === undefined) {
     const nova: Record<string, unknown> = { anticorpos, interpretacao: null, fenotipagem, pagina: 4 }
     campos.forEach(campo => { nova[CAMPOS_PESQUISA[campo]] = valorDaPesquisa(agora, campo) })
-    return [{ campo: 'pesquisas[0]', valor: nova }]
+    return [{ campo: `pesquisas[${indice}]`, valor: nova }]
   }
 
   const alteracoes: AlteracaoApi[] = mudaram.map(campo => ({
@@ -311,6 +312,19 @@ export function alteracoesDaImunohematologia(
   if (mudouFenotipagem) alteracoes.push({ campo: `pesquisas[${indice}].fenotipagem`, valor: fenotipagem })
   if (mudouAnticorpos) alteracoes.push({ campo: `pesquisas[${indice}].anticorpos`, valor: anticorpos })
   return alteracoes
+}
+
+// Pesquisas novas (sem posição no backend) que têm algo preenchido vão para o fim da lista, na ordem da tela.
+// Com numerar = true, guarda essa posição nelas (depois de salvar).
+export function alteracoesDaImunohematologia(antes: FichaEmRevisao, agora: FichaEmRevisao, numerar = false): AlteracaoApi[] {
+  let proxima = agora.imunohematologias.filter(p => p.indice !== undefined).length
+  return agora.imunohematologias.flatMap((p, i) => {
+    if (p.indice !== undefined) return alteracoesDaPesquisa(antes.imunohematologias[i], p, p.indice)
+    const alteracoes = alteracoesDaPesquisa(pesquisaVazia(), p, proxima)
+    if (alteracoes.length && numerar) p.indice = proxima
+    if (alteracoes.length) proxima++
+    return alteracoes
+  })
 }
 
 // Seção Bio-Rad da tela → campos do kit no backend (só os que a tela edita).
@@ -343,10 +357,12 @@ export function alteracoesDosKits(
   agora.pesquisas.forEach((pesquisa, i) => {
     const tipo = TIPO_DO_KIT[pesquisa.documento]
     const novo = kitParaApi(pesquisa)
-    const velho = kitParaApi(antes.pesquisas[i])
+    const velho = kitParaApi(antes.pesquisas[i] ?? criarFichaVazia().pesquisas.find(p => p.documento === pesquisa.documento))
     if (!tipo || JSON.stringify(novo) === JSON.stringify(velho)) return
 
-    const posicao = tiposNoBackend.indexOf(tipo)
+    // n-ésimo card deste tipo = n-ésimo kit deste tipo no backend
+    const n = agora.pesquisas.slice(0, i).filter(p => p.documento === pesquisa.documento).length
+    const posicao = tiposNoBackend.map((t, k) => (t === tipo ? k : -1)).filter(k => k >= 0)[n] ?? -1
     if (posicao < 0) {
       alteracoes.push({
         campo: `kits[${proximaPosicao}]`,
@@ -371,7 +387,7 @@ function valor(campo: CampoRevisavel): string | null {
 // Dados conferidos enviados ao aprovar. Mantém os nomes de FichaExtraida e acrescenta os campos novos.
 export function fichaParaEnvio(ficha: FichaEmRevisao) {
   const id = ficha.identificacao
-  const ih = ficha.imunohematologia
+  const ih = ficha.imunohematologias[0]
   const prontuario = Number(id.prontuario.valor)
 
   return {

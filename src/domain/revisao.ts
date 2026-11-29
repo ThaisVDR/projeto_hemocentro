@@ -105,6 +105,7 @@ export interface ImunohematologiaRevisao {
   fenotipoConferencia: Conferencia
   anticorpos: AnticorpoIdentificado[]
   anticorposConferencia: Conferencia
+  indice?: number // posição em pesquisas[] no backend; sem ela, ainda não foi gravada
 }
 
 // Mesmos nomes do enum StatusFicha do backend (prisma/schema.prisma).
@@ -144,7 +145,7 @@ export interface FichaEmRevisao {
   transfusoes: TransfusaoRevisao[]
   transfusoesConferencia: Conferencia
   pesquisas: PesquisaBioRadRevisao[]
-  imunohematologia: ImunohematologiaRevisao
+  imunohematologias: ImunohematologiaRevisao[]
 }
 
 export function editarCampo(campo: CampoRevisavel, valor: string): void {
@@ -234,7 +235,7 @@ export function criarFichaVazia(): FichaEmRevisao {
       pesquisaBioRadVazia('ID-DiaCell I, II', 2, ['I', 'II']),
       pesquisaBioRadVazia('ID-DiaPanel', 3, Array.from({ length: 11 }, (_, i) => String(i + 1)))
     ],
-    imunohematologia: {
+    imunohematologias: [{
       grupoSanguineo: campoVazio('Grupo sanguíneo', 4),
       fatorRh: campoVazio('Fator Rh', 4),
       dFraco: campoVazio('D fraco', 4),
@@ -252,7 +253,7 @@ export function criarFichaVazia(): FichaEmRevisao {
       fenotipoConferencia: tabelaVazia('Fenotipagem eritrocitária', 4),
       anticorpos: [],
       anticorposConferencia: tabelaVazia('Identificação de anticorpos irregulares', 4)
-    }
+    }]
   }
 }
 
@@ -276,12 +277,11 @@ export const doGrupo = (grupo: object): Conferencia[] => Object.values(grupo).fi
 
 // Todos os itens conferíveis da ficha, na ordem do documento.
 export function listarConferencias(ficha: FichaEmRevisao): Conferencia[] {
-  const doGrupo = (grupo: object) => Object.values(grupo).filter(ehConferencia)
   return [
     ...doGrupo(ficha.identificacao),
     ficha.transfusoesConferencia,
     ...ficha.pesquisas.flatMap(p => [...doGrupo(p), p.reacoesConferencia]),
-    ...doGrupo(ficha.imunohematologia)
+    ...ficha.imunohematologias.flatMap(doGrupo)
   ]
 }
 

@@ -1,10 +1,13 @@
 <template>
   <section class="revisao" :class="{ 'revisao--erros': mostrarErros }">
     <p class="revisao__trilha">
-      <router-link :to="{ name: 'fila' }">Fila de revisão</router-link> / {{ arquivo ? arquivo.nome : 'Nova ficha' }}
+      <router-link :to="{ name: 'fila' }">Fila de revisão</router-link> /
+      {{ arquivo ? arquivo.nome : "Nova ficha" }}
     </p>
     <PageHeader :titulo="titulo" :subtitulo="subtitulo">
-      <span class="selo" :class="statusFicha.classe">{{ statusFicha.rotulo }}</span>
+      <span class="selo" :class="statusFicha.classe">{{
+        statusFicha.rotulo
+      }}</span>
       <router-link :to="{ name: 'fila' }" class="botao">
         <ArrowLeft :size="16" /> Voltar à fila
       </router-link>
@@ -12,50 +15,96 @@
 
     <div class="cartao progresso">
       <ClipboardCheck :size="18" class="progresso__icone" />
-      <strong>{{ finalizada ? statusFicha.rotulo : 'Conferência documental em andamento' }}</strong>
-      <div class="progresso__barra"><span :style="{ width: `${percentual}%` }" /></div>
-      <span class="progresso__numeros">{{ conferencia.resolvidos }} de {{ conferencia.total }} itens conferidos</span>
+      <strong>{{
+        finalizada ? statusFicha.rotulo : "Conferência documental em andamento"
+      }}</strong>
+      <div class="progresso__barra">
+        <span :style="{ width: `${percentual}%` }" />
+      </div>
+      <span class="progresso__numeros"
+        >{{ conferencia.resolvidos }} de {{ conferencia.total }} itens
+        conferidos</span
+      >
       <span v-if="conferencia.incertos.length" class="selo selo--alerta">
-        {{conferencia.incertos.map(i => i.rotulo).join(' e ')}} a confirmar
+        {{ conferencia.incertos.map((i) => i.rotulo).join(" e ") }} a confirmar
       </span>
       <span class="progresso__dica">Todos os campos podem ser editados.</span>
+      <button
+        type="button"
+        class="botao progresso__pdf"
+        :title="pdfOculto ? 'Mostrar o documento original' : 'Esconder o documento e usar a tela inteira'"
+        @click="pdfOculto = !pdfOculto"
+      >
+        <component :is="pdfOculto ? 'PanelLeftOpen' : 'PanelLeftClose'" :size="14" />
+        {{ pdfOculto ? "Mostrar PDF" : "Esconder PDF" }}
+      </button>
+      <LegendaEstados class="progresso__legenda" />
+      
     </div>
 
     <p v-if="carregando" class="mensagem mensagem--info">Carregando ficha…</p>
-    <p v-if="mensagem" class="mensagem" :class="`mensagem--${mensagem.tipo}`">{{ mensagem.texto }}</p>
+    <p v-if="mensagem" class="mensagem" :class="`mensagem--${mensagem.tipo}`">
+      {{ mensagem.texto }}
+    </p>
 
-    <div v-if="pendenciaVisivel && pendencia" class="mensagem mensagem--alerta pendencia">
+    <div
+      v-if="pendenciaVisivel && pendencia"
+      class="mensagem mensagem--alerta pendencia"
+    >
       <Flag :size="16" />
       <div>
         <strong>
           Pendência sinalizada
-          <template v-if="pendencia.sinalizadoPor">por {{ pendencia.sinalizadoPor.nome }}</template>
+          <template v-if="pendencia.sinalizadoPor"
+            >por {{ pendencia.sinalizadoPor.nome }}</template
+          >
           em {{ formatarDataHora(pendencia.sinalizadoEm) }}
         </strong>
-        <p>{{ pendencia.motivo || 'Sem motivo registrado.' }}</p>
+        <p>{{ pendencia.motivo || "Sem motivo registrado." }}</p>
       </div>
     </div>
 
     <div v-if="!carregando && fichaId && !finalizada" class="cartao revisor">
-      <template v-if="ficha.status === 'AGUARDANDO_REVISAO' || ficha.status === 'COM_PENDENCIA'">
+      <template
+        v-if="
+          ficha.status === 'AGUARDANDO_REVISAO' ||
+          ficha.status === 'COM_PENDENCIA'
+        "
+      >
         <span>Ninguém está revisando esta ficha.</span>
-        <button type="button" class="botao botao--primario" :disabled="salvando" @click="comecarRevisao">
+        <button
+          type="button"
+          class="botao botao--primario"
+          :disabled="salvando"
+          @click="comecarRevisao"
+        >
           <UserCheck :size="14" /> Iniciar revisão
         </button>
       </template>
       <span v-else-if="revisaoEhMinha">Você está revisando esta ficha.</span>
       <template v-else-if="revisor">
-        <span><strong>{{ revisor.nome }}</strong> está revisando esta ficha.</span>
-        <button type="button" class="botao" :disabled="salvando" @click="tomarRevisao">
+        <span
+          ><strong>{{ revisor.nome }}</strong> está revisando esta ficha.</span
+        >
+        <button
+          type="button"
+          class="botao"
+          :disabled="salvando"
+          @click="tomarRevisao"
+        >
           <Users :size="14" /> Assumir revisão
         </button>
       </template>
     </div>
 
-    <div class="revisao__colunas">
-      <div class="revisao__documento">
-        <DocumentoOriginal :arquivo="arquivo" :pagina="pagina" @selecionar="selecionarArquivo"
-          @mudar-pagina="pagina = $event" />
+    <div class="revisao__colunas" :class="{ 'revisao__colunas--sem-pdf': pdfOculto }">
+      <div v-show="!pdfOculto" class="revisao__documento">
+        <DocumentoOriginal
+          :arquivo="arquivo"
+          :pagina="pagina"
+          @selecionar="selecionarArquivo"
+          @mudar-pagina="pagina = $event"
+        />
       </div>
 
       <div class="cartao dados">
@@ -70,142 +119,302 @@
         <div class="alerta">
           <AlertTriangle :size="16" />
           <span>
-            Transcreva exatamente o que está no original e não complete por suposição. Use
-            <Minus :size="12" /> para registrar campos em branco no papel. Resultados laboratoriais
-            (DiaCell, DiaPanel, fenotipagem) devem ser transcritos literalmente: nt, NR e vazio não são negativo.
+            Transcreva exatamente o que está no original e não complete por
+            suposição. Use
+            <Minus :size="12" /> para registrar campos em branco no papel.
+            Resultados laboratoriais (DiaCell, DiaPanel, fenotipagem) devem ser
+            transcritos literalmente: nt, NR e vazio não são negativo.
           </span>
         </div>
-        <LegendaEstados />
 
         <nav class="indice" aria-label="Seções da ficha">
-          <button v-for="item in indiceSecoes" :key="item.numero" type="button" class="indice__item"
-            @click="irParaSecao(item.numero)">
+          <button
+            v-for="item in indiceSecoes"
+            :key="item.numero"
+            type="button"
+            class="indice__item"
+            @click="irParaSecao(item.numero)"
+          >
             <span>{{ item.numero }}</span> {{ item.titulo }}
           </button>
         </nav>
 
-        <SecaoRevisao :numero="1" titulo="Identificação do receptor" etiqueta="Págs. 1 e 4">
+        <SecaoRevisao
+          :numero="1"
+          titulo="Identificação do receptor"
+          etiqueta="Págs. 1 e 4"
+          :editavel="revisaoEhMinha && !finalizada"
+          :salvar="salvarRascunho"
+          :dados="[ficha.identificacao]"
+        >
           <div class="grade">
             <div class="grade__inteira nome-paciente">
-              <CampoRevisao :class="{ 'campo--erro': !ficha.identificacao.nome.valor }"
-                :campo="ficha.identificacao.nome" v-bind="eventos(ficha.identificacao.nome)" />
-              <button v-if="fichaId && !finalizada" type="button" class="botao" :disabled="!revisaoEhMinha"
-                title="Ligar a ficha a um paciente já cadastrado" @click="pesquisandoPaciente = true">
+              <CampoRevisao
+                :class="{ 'campo--erro': !ficha.identificacao.nome.valor }"
+                :campo="ficha.identificacao.nome"
+                v-bind="eventos(ficha.identificacao.nome)"
+              />
+              <button
+                v-if="fichaId && !finalizada"
+                type="button"
+                class="botao"
+                :disabled="!revisaoEhMinha"
+                title="Ligar a ficha a um paciente já cadastrado"
+                @click="pesquisandoPaciente = true"
+              >
                 <Search :size="14" /> Pesquisar paciente
               </button>
             </div>
-            <CampoRevisao :campo="ficha.identificacao.racaCor" :opcoes="opcoesRacaCor"
-              v-bind="eventos(ficha.identificacao.racaCor)" />
-            <CampoRevisao :campo="ficha.identificacao.aboRh" :opcoes="opcoesAboRh"
-              v-bind="eventos(ficha.identificacao.aboRh)" />
-            <CampoRevisao :class="{ 'campo--erro': !ficha.identificacao.dataNascimento.valor }"
-              :campo="ficha.identificacao.dataNascimento" tipo="date"
-              v-bind="eventos(ficha.identificacao.dataNascimento)" />
-            <CampoRevisao :campo="ficha.identificacao.sexo" :opcoes="opcoesSexo"
-              v-bind="eventos(ficha.identificacao.sexo)" />
-            <CampoRevisao class="grade__inteira" :campo="ficha.identificacao.nomeMae"
-              v-bind="eventos(ficha.identificacao.nomeMae)" />
-            <CampoRevisao :campo="ficha.identificacao.prontuario" v-bind="eventos(ficha.identificacao.prontuario)" />
-            <CampoRevisao :campo="ficha.identificacao.cartaoSus" v-bind="eventos(ficha.identificacao.cartaoSus)" />
-            <CampoRevisao :campo="ficha.identificacao.municipio" tipo="cidade"
-              v-bind="eventos(ficha.identificacao.municipio)" />
-            <CampoRevisao :campo="ficha.identificacao.diagnostico" v-bind="eventos(ficha.identificacao.diagnostico)" />
+            <CampoRevisao
+              :campo="ficha.identificacao.racaCor"
+              :opcoes="opcoesRacaCor"
+              v-bind="eventos(ficha.identificacao.racaCor)"
+            />
+            <CampoRevisao
+              :campo="ficha.identificacao.aboRh"
+              :opcoes="opcoesAboRh"
+              v-bind="eventos(ficha.identificacao.aboRh)"
+            />
+            <CampoRevisao
+              :class="{
+                'campo--erro': !ficha.identificacao.dataNascimento.valor,
+              }"
+              :campo="ficha.identificacao.dataNascimento"
+              tipo="date"
+              v-bind="eventos(ficha.identificacao.dataNascimento)"
+            />
+            <CampoRevisao
+              :campo="ficha.identificacao.sexo"
+              :opcoes="opcoesSexo"
+              v-bind="eventos(ficha.identificacao.sexo)"
+            />
+            <CampoRevisao
+              class="grade__inteira"
+              :campo="ficha.identificacao.nomeMae"
+              v-bind="eventos(ficha.identificacao.nomeMae)"
+            />
+            <CampoRevisao
+              :campo="ficha.identificacao.prontuario"
+              v-bind="eventos(ficha.identificacao.prontuario)"
+            />
+            <CampoRevisao
+              :campo="ficha.identificacao.cartaoSus"
+              v-bind="eventos(ficha.identificacao.cartaoSus)"
+            />
+            <CampoRevisao
+              :campo="ficha.identificacao.municipio"
+              tipo="cidade"
+              v-bind="eventos(ficha.identificacao.municipio)"
+            />
+            <CampoRevisao
+              :campo="ficha.identificacao.diagnostico"
+              v-bind="eventos(ficha.identificacao.diagnostico)"
+            />
           </div>
 
-          <div v-if="vinculo && !finalizada" class="semelhante vinculo">
-            <Link2 :size="18" />
-            <div>
-              <strong>
-                Ficha ligada a {{ vinculo.paciente.nome }}
-                (nasc. {{ formatarData(vinculo.paciente.dataNascimento) || '—' }})
-              </strong>
-              <small>Ao aprovar, a ficha entra no prontuário desse paciente. Campos vazios foram preenchidos com o
-                cadastro.</small>
-              <div v-for="d in divergencias" :key="d.campo" class="divergencia"
-                :class="{ 'semelhante--erro': mostrarErros }">
-                <span><b>{{ ficha.identificacao[d.campo].rotulo }}</b> está diferente. Qual está certo?</span>
-                <button type="button" class="botao" :disabled="!revisaoEhMinha" @click="escolherValor(d, d.banco)">
-                  Cadastro: <b>{{ textoDoValor(d.campo, d.banco) }}</b>
-                </button>
-                <button type="button" class="botao" :disabled="!revisaoEhMinha" @click="escolherValor(d, d.ficha)">
-                  Ficha nova: <b>{{ textoDoValor(d.campo, d.ficha) }}</b>
-                </button>
+          <div v-if="vinculo && !finalizada" class="vinculo">
+            <div class="vinculo__topo">
+              <Link2 :size="18" />
+              <div>
+                <small>Ficha vinculada ao prontuário de</small>
+                <strong>{{ vinculo.paciente.nome }}</strong>
+                · nasc.
+                {{ formatarData(vinculo.paciente.dataNascimento) || "—" }}
               </div>
+              <button
+                type="button"
+                class="botao"
+                :disabled="!revisaoEhMinha"
+                @click="pesquisandoPaciente = true"
+              >
+                <Search :size="14" /> Trocar paciente
+              </button>
+              <button
+                type="button"
+                class="botao botao--leve"
+                :disabled="!revisaoEhMinha"
+                @click="desvincular()"
+              >
+                Desvincular
+              </button>
             </div>
-            <button type="button" class="botao botao--leve" :disabled="!revisaoEhMinha" @click="desvincular()">
-              Desfazer
-            </button>
+            <p v-if="divergenciaCritica" class="vinculo__alerta">
+              <AlertTriangle :size="16" />
+              <span
+                ><b
+                  >{{ divergenciaCritica }} das informações que estão
+                  cadastradas no sistema.</b
+                >
+                Pode não ser o mesmo paciente. Confira o original, caso seja a
+                mesma pessoa selecione abaixo qual informação quer salvar no
+                banco, se for outra pessoa, desvincule.</span
+              >
+            </p>
+            <table
+              v-if="divergencias.length"
+              class="vinculo__tabela"
+              :class="{ 'semelhante--erro': mostrarErros && pendentes }"
+            >
+              <thead>
+                <tr>
+                  <th>Campo</th>
+                  <th>Informação atual</th>
+                  <th>Leitura IA</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="d in divergencias" :key="d.campo">
+                  <td>{{ ficha.identificacao[d.campo].rotulo }}</td>
+                  <td v-for="lado in lados" :key="lado">
+                    <label class="vinculo__opcao">
+                      <input
+                        type="radio"
+                        :name="`divergencia-${d.campo}`"
+                        :checked="escolhas[d.campo] === lado"
+                        :disabled="!revisaoEhMinha"
+                        @change="escolherValor(d, lado)"
+                      />
+                      <select
+                        v-if="opcoesDivergencia[d.campo]"
+                        :value="d[lado]"
+                        :disabled="!revisaoEhMinha"
+                        @change="editarDivergencia(d, lado, $event)"
+                      >
+                        <option
+                          v-for="o in opcoesDivergencia[d.campo]"
+                          :key="o.valor"
+                          :value="o.valor"
+                        >
+                          {{ o.rotulo }}
+                        </option>
+                      </select>
+                      <CampoData
+                        v-else-if="d.campo === 'dataNascimento'"
+                        :model-value="d[lado]"
+                        :disabled="!revisaoEhMinha"
+                        @update:model-value="editarDivergencia(d, lado, $event)"
+                      />
+                      <CampoCidade
+                        v-else-if="d.campo === 'municipio'"
+                        :model-value="d[lado]"
+                        :inert="!revisaoEhMinha || undefined"
+                        @update:model-value="editarDivergencia(d, lado, $event)"
+                      />
+                      <input
+                        v-else
+                        :value="d[lado]"
+                        :disabled="!revisaoEhMinha"
+                        @change="editarDivergencia(d, lado, $event)"
+                      />
+                    </label>
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="3" class="vinculo__rodape">
+                    <span
+                      >{{ divergencias.length - pendentes }} de
+                      {{ divergencias.length }} divergências resolvidas</span
+                    >
+                    <button
+                      type="button"
+                      class="botao"
+                      :disabled="!revisaoEhMinha"
+                      @click="escolherTodos('banco')"
+                    >
+                      Manter cadastro em tudo
+                    </button>
+                    <button
+                      type="button"
+                      class="botao"
+                      :disabled="!revisaoEhMinha"
+                      @click="escolherTodos('ficha')"
+                    >
+                      Usar ficha em tudo
+                    </button>
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
 
-          <div v-if="semelhantes.length && !finalizada && !vinculo" class="semelhante"
-            :class="{ 'semelhante--erro': mostrarErros && falta }">
+          <div
+            v-if="semelhantes.length && !finalizada && !vinculo"
+            class="semelhante"
+            :class="{ 'semelhante--erro': mostrarErros && falta }"
+          >
             <Users :size="18" />
             <div>
               <strong>Possível paciente já cadastrado</strong>
-              <small>Confira com o original. Se for a mesma pessoa, a ficha entra no prontuário dela.</small>
+              <small
+                >Confira com o original. Se for a mesma pessoa, a ficha entra no
+                prontuário dela.</small
+              >
 
-              <label v-for="paciente in semelhantes" :key="paciente.id" class="semelhante__opcao">
-                <input v-model="pacienteEscolhido" type="radio" name="paciente" :value="paciente.id"
-                  :disabled="!revisaoEhMinha" />
+              <label
+                v-for="paciente in semelhantes"
+                :key="paciente.id"
+                class="semelhante__opcao"
+              >
+                <input
+                  v-model="pacienteEscolhido"
+                  type="radio"
+                  name="paciente"
+                  :value="paciente.id"
+                  :disabled="!revisaoEhMinha"
+                />
                 <span>
-                  <b>{{ paciente.nome }}</b> • nasc. {{ formatarData(paciente.dataNascimento) || '—' }}
-                  • mãe: {{ paciente.nomeMae || '—' }} • prontuário {{ paciente.prontuario ?? '—' }}
-                  • {{ paciente.fichasValidadas }} ficha(s)
-                  <small>Coincide: {{paciente.coincide.map(c => rotulosCoincide[c]).join(', ')}}</small>
+                  <b>{{ paciente.nome }}</b> • nasc.
+                  {{ formatarData(paciente.dataNascimento) || "—" }} • mãe:
+                  {{ paciente.nomeMae || "—" }} • prontuário
+                  {{ paciente.prontuario ?? "—" }} •
+                  {{ paciente.fichasValidadas }} ficha(s)
+                  <small
+                    >Coincide:
+                    {{
+                      paciente.coincide
+                        .map((c) => rotulosCoincide[c])
+                        .join(", ")
+                    }}</small
+                  >
                 </span>
-                <router-link :to="{ name: 'prontuarios', params: { pacienteId: paciente.id } }" target="_blank">
+                <router-link
+                  :to="{
+                    name: 'prontuarios',
+                    params: { pacienteId: paciente.id },
+                  }"
+                  target="_blank"
+                >
                   Ver prontuário
                 </router-link>
               </label>
 
               <label class="semelhante__opcao">
-                <input v-model="pacienteEscolhido" type="radio" name="paciente" :value="null"
-                  :disabled="!revisaoEhMinha" />
+                <input
+                  v-model="pacienteEscolhido"
+                  type="radio"
+                  name="paciente"
+                  :value="null"
+                  :disabled="!revisaoEhMinha"
+                />
                 <span><b>É outra pessoa</b>: cadastrar um paciente novo</span>
               </label>
             </div>
           </div>
         </SecaoRevisao>
 
-        <SecaoRevisao :numero="2" titulo="Ficha transfusional" :pagina="1"
+        <SecaoRevisao
+          :numero="2"
+          titulo="Ficha transfusional"
+          :pagina="1"
           subtitulo="Uma linha por envio de hemocomponente. NR = não realizado, não significa negativo."
-          etiqueta="Registro transfusional">
-          <details v-if="vinculo" class="no-banco" open>
-            <summary>Já no prontuário: {{ vinculo.transfusoes.length }} transfusão(ões). As da ficha nova estão
-              logo abaixo.</summary>
-            <div class="tabela-rolavel">
-              <table class="tabela">
-                <thead>
-                  <tr>
-                    <th>Data do envio</th>
-                    <th>Hemocomp.</th>
-                    <th>Nº da doação</th>
-                    <th>GR.S/RhD</th>
-                    <th>Vol (ml)</th>
-                    <th>PAI</th>
-                    <th>Prova cruzada</th>
-                    <th>Destino</th>
-                    <th>Instituição</th>
-                    <th>Responsável</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="t in vinculo.transfusoes" :key="t.id">
-                    <td>{{ formatarData(t.dataEnvio) }}</td>
-                    <td>{{ t.tipoHemocomponente }}</td>
-                    <td>{{ t.numeroDoacao }}</td>
-                    <td>{{ traduzirAboRh(t.grsRhd) }}</td>
-                    <td>{{ t.volMl }}</td>
-                    <td>{{ traduzirResultadoTeste(t.testesPai) }}</td>
-                    <td>{{ traduzirResultadoTeste(t.provaCruzada) }}</td>
-                    <td>{{ t.destino || '—' }}</td>
-                    <td>{{ t.instituicaoDestino || '—' }}</td>
-                    <td>{{ t.responsavelLiberacao || '—' }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </details>
+          etiqueta="Registro transfusional"
+          :recolhida="semLeitura([ficha.transfusoesConferencia])"
+          :editavel="revisaoEhMinha && !finalizada"
+          :salvar="salvarRascunho"
+          :dados="[ficha.transfusoes, ficha.transfusoesConferencia]"
+        >
           <div class="tabela-rolavel" @focusin="pagina = 1">
             <table class="tabela">
               <thead>
@@ -218,93 +427,268 @@
                   <th>PAI</th>
                   <th>Prova cruzada</th>
                   <th>Destino</th>
+                  <th>Instituição</th>
                   <th>Responsável</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(linha, indice) in ficha.transfusoes" :key="indice">
+                <template
+                  v-for="(x, n) in linhasTransfusao"
+                  :key="x.t ? x.t.id : `nova-${ficha.transfusoes.indexOf(x.linha)}`"
+                >
+                <tr v-if="x.t && n === 0" class="grupo">
+                  <td colspan="11">Já no prontuário: {{ vinculo?.transfusoes.length }} transfusão(ões)</td>
+                </tr>
+                <tr v-if="!x.t && vinculo && (n === 0 || linhasTransfusao[n - 1].t)" class="grupo">
+                  <td colspan="11">Novas transfusões desta ficha</td>
+                </tr>
+                <tr v-if="!x.t && vinculo && (n === 0 || linhasTransfusao[n - 1].t)">
+                  <th v-for="coluna in colunasTransfusao" :key="coluna">{{ coluna }}</th>
+                  <th />
+                </tr>
+                <tr v-if="!x.aberta">
+                  <td>{{ formatarData(x.t.dataEnvio) }}</td>
+                  <td>{{ x.t.tipoHemocomponente }}</td>
+                  <td>{{ x.t.numeroDoacao }}</td>
+                  <td>{{ traduzirAboRh(x.t.grsRhd) }}</td>
+                  <td>{{ x.t.volMl }}</td>
+                  <td>{{ traduzirResultadoTeste(x.t.testesPai) }}</td>
+                  <td>{{ traduzirResultadoTeste(x.t.provaCruzada) }}</td>
+                  <td>{{ x.t.destino || "—" }}</td>
+                  <td>{{ x.t.instituicaoDestino || "—" }}</td>
+                  <td>{{ x.t.responsavelLiberacao || "—" }}</td>
                   <td>
-                    <CampoData :model-value="linha.dataEnvio ?? undefined"
-                      @update:model-value="valor => { linha.dataEnvio = valor ?? null; marcarEditado(ficha.transfusoesConferencia) }" />
+                    <button type="button" class="botao botao--leve" @click="editarTransfusao(x.t)">
+                      <Pencil :size="14" /> Editar
+                    </button>
                   </td>
-                  <td><input v-model="linha.tipoHemocomponente" class="curto" list="hemocomponentes"
-                      @input="marcarEditado(ficha.transfusoesConferencia)" /></td>
+                </tr>
+                <tr v-else>
                   <td>
-                    <input v-model="linha.numeroDoacao" @input="marcarEditado(ficha.transfusoesConferencia)" />
-                    <small v-if="doacaoNoBanco(linha.numeroDoacao)" class="ja-no-banco">
-                      Já está no prontuário: não será gravada de novo.
+                    <CampoData
+                      :model-value="x.linha.dataEnvio ?? undefined"
+                      @update:model-value="
+                        (valor) => {
+                          x.linha.dataEnvio = valor ?? null;
+                          marcarEditado(ficha.transfusoesConferencia);
+                        }
+                      "
+                    />
+                  </td>
+                  <td>
+                    <input
+                      v-model="x.linha.tipoHemocomponente"
+                      class="curto"
+                      list="hemocomponentes"
+                      @input="marcarEditado(ficha.transfusoesConferencia)"
+                    />
+                  </td>
+                  <td>
+                    <input
+                      v-model="x.linha.numeroDoacao"
+                      @input="marcarEditado(ficha.transfusoesConferencia)"
+                    />
+                    <small v-if="x.t" class="ja-no-banco">
+                      No prontuário<template v-if="x.difere.length">, difere em {{ x.difere.join(", ") }}</template>.
+                      Ao aprovar, o prontuário fica com esta linha.
                     </small>
                   </td>
                   <td>
-                    <select v-model="linha.grsRhd" @change="marcarEditado(ficha.transfusoesConferencia)">
+                    <select
+                      v-model="x.linha.grsRhd"
+                      @change="marcarEditado(ficha.transfusoesConferencia)"
+                    >
                       <option :value="null">—</option>
-                      <option v-if="linha.grsRhd && !gruposRh.includes(linha.grsRhd)" :value="linha.grsRhd">
-                        {{ linha.grsRhd }}
+                      <option
+                        v-if="x.linha.grsRhd && !gruposRh.includes(x.linha.grsRhd)"
+                        :value="x.linha.grsRhd"
+                      >
+                        {{ x.linha.grsRhd }}
                       </option>
-                      <option v-for="grupo in gruposRh" :key="grupo" :value="grupo">{{ grupo }}</option>
-                    </select>
-                  </td>
-                  <td><input v-model="linha.volMl" class="curto" inputmode="numeric"
-                      @input="marcarEditado(ficha.transfusoesConferencia)" /></td>
-                  <td>
-                    <select v-model="linha.testesPai" @change="marcarEditado(ficha.transfusoesConferencia)">
-                      <option :value="null">—</option>
-                      <option v-for="opcao in opcoesTeste" :key="opcao.valor" :value="opcao.valor">{{ opcao.rotulo }}
-                      </option>
-                    </select>
-                  </td>
-                  <td>
-                    <select v-model="linha.provaCruzada" @change="marcarEditado(ficha.transfusoesConferencia)">
-                      <option :value="null">—</option>
-                      <option v-for="opcao in opcoesProvaCruzada" :key="opcao.valor" :value="opcao.valor">{{ opcao.rotulo }}
+                      <option
+                        v-for="grupo in gruposRh"
+                        :key="grupo"
+                        :value="grupo"
+                      >
+                        {{ grupo }}
                       </option>
                     </select>
                   </td>
                   <td>
-                    <CampoCidade v-model="linha.destino"
-                      @update:model-value="marcarEditado(ficha.transfusoesConferencia)" />
+                    <input
+                      v-model="x.linha.volMl"
+                      class="curto"
+                      inputmode="numeric"
+                      @input="marcarEditado(ficha.transfusoesConferencia)"
+                    />
                   </td>
                   <td>
-                    <CampoColaborador v-model="linha.responsavelLiberacao"
-                      @update:model-value="marcarEditado(ficha.transfusoesConferencia)" />
+                    <select
+                      v-model="x.linha.testesPai"
+                      @change="marcarEditado(ficha.transfusoesConferencia)"
+                    >
+                      <option :value="null">—</option>
+                      <option
+                        v-for="opcao in opcoesTeste"
+                        :key="opcao.valor"
+                        :value="opcao.valor"
+                      >
+                        {{ opcao.rotulo }}
+                      </option>
+                    </select>
                   </td>
                   <td>
-                    <button type="button" class="icone-botao" title="Remover linha" @click="removerTransfusao(indice)">
+                    <select
+                      v-model="x.linha.provaCruzada"
+                      @change="marcarEditado(ficha.transfusoesConferencia)"
+                    >
+                      <option :value="null">—</option>
+                      <option
+                        v-for="opcao in opcoesProvaCruzada"
+                        :key="opcao.valor"
+                        :value="opcao.valor"
+                      >
+                        {{ opcao.rotulo }}
+                      </option>
+                    </select>
+                  </td>
+                  <td>
+                    <CampoCidade
+                      v-model="x.linha.destino"
+                      @update:model-value="
+                        marcarEditado(ficha.transfusoesConferencia)
+                      "
+                    />
+                  </td>
+                  <td>
+                    <select
+                      v-model="x.linha.instituicaoDestino"
+                      @change="escolherInstituicao(x.linha)"
+                    >
+                      <option :value="null">—</option>
+                      <option
+                        v-if="
+                          x.linha.instituicaoDestino &&
+                          !instituicoes.includes(x.linha.instituicaoDestino)
+                        "
+                        :value="x.linha.instituicaoDestino"
+                      >
+                        {{ x.linha.instituicaoDestino }}
+                      </option>
+                      <option
+                        v-for="nome in instituicoes"
+                        :key="nome"
+                        :value="nome"
+                      >
+                        {{ nome }}
+                      </option>
+                    </select>
+                  </td>
+                  <td>
+                    <CampoColaborador
+                      v-model="x.linha.responsavelLiberacao"
+                      @update:model-value="
+                        marcarEditado(ficha.transfusoesConferencia)
+                      "
+                    />
+                  </td>
+                  <td>
+                    <button
+                      v-if="x.t"
+                      type="button"
+                      class="botao botao--leve"
+                      title="Voltar aos valores do prontuário"
+                      @click="manterTransfusao(x.t, x.linha)"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      v-else
+                      type="button"
+                      class="icone-botao"
+                      title="Remover linha"
+                      @click="removerTransfusao(ficha.transfusoes.indexOf(x.linha))"
+                    >
                       <Trash2 :size="14" />
                     </button>
                   </td>
                 </tr>
+                </template>
               </tbody>
             </table>
             <datalist id="hemocomponentes">
-              <option v-for="tipo in hemocomponentes" :key="tipo" :value="tipo" />
+              <option
+                v-for="tipo in hemocomponentes"
+                :key="tipo"
+                :value="tipo"
+              />
             </datalist>
           </div>
-          <button type="button" class="botao botao--leve" @click="adicionarTransfusao">
+          <button
+            type="button"
+            class="botao botao--leve"
+            @click="adicionarTransfusao"
+          >
             <Plus :size="14" /> Adicionar envio
           </button>
-          <ConferenciaTabela :conferencia="ficha.transfusoesConferencia"
+          <ConferenciaTabela
+            :conferencia="ficha.transfusoesConferencia"
             @confirmar="confirmar(ficha.transfusoesConferencia)"
-            @desfazer="desfazerConferencia(ficha.transfusoesConferencia)" />
+            @desfazer="desfazerConferencia(ficha.transfusoesConferencia)"
+          />
         </SecaoRevisao>
 
-        <SecaoRevisao v-for="(pesquisa, i) in ficha.pesquisas" :key="pesquisa.documento" :numero="i + 3"
-          :titulo="pesquisa.documento === 'ID-DiaPanel' ? 'Identificação de anticorpos' : 'Pesquisa de anticorpos irregulares'"
+        <SecaoRevisao
+          v-for="(pesquisa, i) in ficha.pesquisas"
+          :key="i"
+          :numero="i + 3"
+          :titulo="
+            pesquisa.documento === 'ID-DiaPanel'
+              ? 'Identificação de anticorpos'
+              : 'Pesquisa de anticorpos irregulares'
+          "
           :pagina="pesquisa.pagina"
           :subtitulo="`${pesquisa.documento} • matriz de antígenos do reagente vinculada ao lote do kit, não precisa ser transcrita`"
-          etiqueta="Bio-Rad">
-          <details v-if="kitsNoBanco(pesquisa.documento).length" class="no-banco">
-            <summary>Já no prontuário: {{ kitsNoBanco(pesquisa.documento).length }} {{ pesquisa.documento }}.
-              O da ficha nova está logo abaixo.</summary>
-            <SecaoKits :tipo="pesquisa.documento === 'ID-DiaPanel' ? 'DIAPANEL' : 'DIACELL'"
-              :kits="kitsNoBanco(pesquisa.documento)" />
+          etiqueta="Bio-Rad"
+          :recolhida="!novos.has(pesquisa) && semLeitura([...doGrupo(pesquisa), pesquisa.reacoesConferencia])"
+          :editavel="revisaoEhMinha && !finalizada"
+          :salvar="salvarRascunho"
+          :dados="[pesquisa]"
+        >
+          <details
+            v-if="kitsNoBanco(pesquisa.documento).length && ficha.pesquisas.findIndex((p) => p.documento === pesquisa.documento) === i"
+            class="no-banco"
+          >
+            <summary>
+              Já no prontuário: {{ kitsNoBanco(pesquisa.documento).length }}
+              {{ pesquisa.documento }}. O da ficha nova está logo abaixo.
+            </summary>
+            <SecaoKits
+              :tipo="
+                pesquisa.documento === 'ID-DiaPanel' ? 'DIAPANEL' : 'DIACELL'
+              "
+              :kits="kitsNoBanco(pesquisa.documento)"
+            />
           </details>
           <div class="grade">
-            <CampoRevisao :campo="pesquisa.data" tipo="date" v-bind="eventos(pesquisa.data)" />
-            <CampoRevisao :campo="pesquisa.loteKit" v-bind="eventos(pesquisa.loteKit)" />
-            <CampoRevisao :campo="pesquisa.grupoAntigenos" v-bind="eventos(pesquisa.grupoAntigenos)" />
-            <CampoRevisao :campo="pesquisa.interpretacao" v-bind="eventos(pesquisa.interpretacao)" />
+            <CampoRevisao
+              :campo="pesquisa.data"
+              tipo="date"
+              v-bind="eventos(pesquisa.data)"
+            />
+            <CampoRevisao
+              :campo="pesquisa.loteKit"
+              v-bind="eventos(pesquisa.loteKit)"
+            />
+            <CampoRevisao
+              :campo="pesquisa.grupoAntigenos"
+              v-bind="eventos(pesquisa.grupoAntigenos)"
+            />
+            <CampoRevisao
+              :campo="pesquisa.interpretacao"
+              v-bind="eventos(pesquisa.interpretacao)"
+            />
           </div>
           <div class="tabela-rolavel" @focusin="pagina = pesquisa.pagina">
             <table class="tabela tabela--compacta">
@@ -320,54 +704,123 @@
                 <tr v-for="reacao in pesquisa.reacoes" :key="reacao.celula">
                   <th>{{ reacao.celula }}</th>
                   <td v-for="coluna in colunasReacao" :key="coluna">
-                    <select v-model="reacao[coluna]" @change="marcarEditado(pesquisa.reacoesConferencia)">
+                    <select
+                      v-model="reacao[coluna]"
+                      @change="marcarEditado(pesquisa.reacoesConferencia)"
+                    >
                       <option :value="null">—</option>
-                      <option v-for="opcao in reacoes" :key="opcao" :value="opcao">{{ opcao }}</option>
+                      <option
+                        v-for="opcao in reacoes"
+                        :key="opcao"
+                        :value="opcao"
+                      >
+                        {{ opcao }}
+                      </option>
                     </select>
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <ConferenciaTabela :conferencia="pesquisa.reacoesConferencia"
+          <ConferenciaTabela
+            :conferencia="pesquisa.reacoesConferencia"
             @confirmar="confirmar(pesquisa.reacoesConferencia)"
-            @desfazer="desfazerConferencia(pesquisa.reacoesConferencia)" />
+            @desfazer="desfazerConferencia(pesquisa.reacoesConferencia)"
+          />
         </SecaoRevisao>
 
-        <SecaoRevisao :numero="ficha.pesquisas.length + 3" titulo="Pesquisa imuno-hematológica" :pagina="4"
+        <SecaoRevisao
+          v-for="(ih, j) in ficha.imunohematologias"
+          :key="`ih${j}`"
+          :numero="ficha.pesquisas.length + 3 + j"
+          titulo="Pesquisa imuno-hematológica"
+          :pagina="4"
           subtitulo="Grupo, fator Rh, anticorpos irregulares, TAD e fenotipagem eritrocitária"
-          etiqueta="Resultados laboratoriais">
-          <details v-if="vinculo && vinculo.pesquisasImunoHematologicas.length" class="no-banco">
-            <summary>Já no prontuário: {{ vinculo.pesquisasImunoHematologicas.length }} pesquisa(s).
-              A da ficha nova está logo abaixo.</summary>
+          etiqueta="Resultados laboratoriais"
+          :recolhida="!novos.has(ih) && semLeitura(doGrupo(ih))"
+          :editavel="revisaoEhMinha && !finalizada"
+          :salvar="salvarRascunho"
+          :dados="[ih]"
+        >
+          <details
+            v-if="j === 0 && vinculo && vinculo.pesquisasImunoHematologicas.length"
+            class="no-banco"
+          >
+            <summary>
+              Já no prontuário:
+              {{ vinculo.pesquisasImunoHematologicas.length }} pesquisa(s). A da
+              ficha nova está logo abaixo.
+            </summary>
             <SecaoPesquisas :pesquisas="vinculo.pesquisasImunoHematologicas" />
           </details>
           <div class="grade">
-            <CampoRevisao :campo="ih.grupoSanguineo" :opcoes="opcoesGrupo" v-bind="eventos(ih.grupoSanguineo)" />
-            <CampoRevisao :campo="ih.fatorRh" :opcoes="opcoesPositivoNegativo" v-bind="eventos(ih.fatorRh)" />
+            <CampoRevisao
+              :campo="ih.grupoSanguineo"
+              :opcoes="opcoesGrupo"
+              v-bind="eventos(ih.grupoSanguineo)"
+            />
+            <CampoRevisao
+              :campo="ih.fatorRh"
+              :opcoes="opcoesPositivoNegativo"
+              v-bind="eventos(ih.fatorRh)"
+            />
             <CampoRevisao :campo="ih.dFraco" v-bind="eventos(ih.dFraco)" />
-            <CampoRevisao :campo="ih.pai" :opcoes="opcoesTeste" v-bind="eventos(ih.pai)" />
-            <CampoRevisao :campo="ih.autocontrole" :opcoes="opcoesTeste" v-bind="eventos(ih.autocontrole)" />
-            <CampoRevisao :campo="ih.tad" :opcoes="opcoesTeste" v-bind="eventos(ih.tad)" />
-            <CampoRevisao class="grade__inteira" :campo="ih.dcScreening" :opcoes="opcoesTeste"
-              v-bind="eventos(ih.dcScreening)" />
-            <CampoRevisao class="grade__inteira" :campo="ih.observacao" v-bind="eventos(ih.observacao)" />
+            <CampoRevisao
+              :campo="ih.pai"
+              :opcoes="opcoesTeste"
+              v-bind="eventos(ih.pai)"
+            />
+            <CampoRevisao
+              :campo="ih.autocontrole"
+              :opcoes="opcoesTeste"
+              v-bind="eventos(ih.autocontrole)"
+            />
+            <CampoRevisao
+              :campo="ih.tad"
+              :opcoes="opcoesTeste"
+              v-bind="eventos(ih.tad)"
+            />
+            <CampoRevisao
+              class="grade__inteira"
+              :campo="ih.dcScreening"
+              :opcoes="opcoesTeste"
+              v-bind="eventos(ih.dcScreening)"
+            />
+            <CampoRevisao
+              class="grade__inteira"
+              :campo="ih.observacao"
+              v-bind="eventos(ih.observacao)"
+            />
           </div>
 
           <h4 class="subtitulo">Fenotipagem eritrocitária</h4>
           <div class="fenotipo" @focusin="pagina = 4">
-            <label v-for="antigeno in antigenos" :key="antigeno" class="fenotipo__celula">
+            <label
+              v-for="antigeno in antigenos"
+              :key="antigeno"
+              class="fenotipo__celula"
+            >
               <span>{{ antigeno }}</span>
-              <select :value="ih.fenotipo[antigeno] ?? ''" @change="alterarFenotipo(antigeno, $event)">
+              <select
+                :value="ih.fenotipo[antigeno] ?? ''"
+                @change="alterarFenotipo(ih, antigeno, $event)"
+              >
                 <option value="">—</option>
-                <option v-for="opcao in reacoes" :key="opcao" :value="opcao">{{ opcao }}</option>
+                <option v-for="opcao in reacoes" :key="opcao" :value="opcao">
+                  {{ opcao }}
+                </option>
               </select>
             </label>
           </div>
-          <p class="legenda">0 = negativo • w = fraco • 1+ a 4+ = positivo • nt = não testado • NR = não realizado.
-            Vazio não é negativo.</p>
-          <ConferenciaTabela :conferencia="ih.fenotipoConferencia" @confirmar="confirmar(ih.fenotipoConferencia)"
-            @desfazer="desfazerConferencia(ih.fenotipoConferencia)" />
+          <p class="legenda">
+            0 = negativo • w = fraco • 1+ a 4+ = positivo • nt = não testado •
+            NR = não realizado. Vazio não é negativo.
+          </p>
+          <ConferenciaTabela
+            :conferencia="ih.fenotipoConferencia"
+            @confirmar="confirmar(ih.fenotipoConferencia)"
+            @desfazer="desfazerConferencia(ih.fenotipoConferencia)"
+          />
 
           <h4 class="subtitulo">Identificação de anticorpos irregulares</h4>
           <div class="tabela-rolavel" @focusin="pagina = 4">
@@ -383,21 +836,45 @@
               <tbody>
                 <tr v-for="(anticorpo, indice) in ih.anticorpos" :key="indice">
                   <td>
-                    <CampoData :model-value="anticorpo.data ?? undefined"
-                      @update:model-value="valor => { anticorpo.data = valor || null; marcarEditado(ih.anticorposConferencia) }" />
+                    <CampoData
+                      :model-value="anticorpo.data ?? undefined"
+                      @update:model-value="
+                        (valor) => {
+                          anticorpo.data = valor || null;
+                          marcarEditado(ih.anticorposConferencia);
+                        }
+                      "
+                    />
                   </td>
-                  <td><input v-model="anticorpo.especificidade" placeholder="Ex.: Anti-c"
-                      @input="marcarEditado(ih.anticorposConferencia)" /></td>
                   <td>
-                    <select v-model="anticorpo.classe" @change="marcarEditado(ih.anticorposConferencia)">
+                    <input
+                      v-model="anticorpo.especificidade"
+                      placeholder="Ex.: Anti-c"
+                      @input="marcarEditado(ih.anticorposConferencia)"
+                    />
+                  </td>
+                  <td>
+                    <select
+                      v-model="anticorpo.classe"
+                      @change="marcarEditado(ih.anticorposConferencia)"
+                    >
                       <option :value="null">—</option>
-                      <option v-for="opcao in classesAnticorpo" :key="opcao.valor" :value="opcao.valor">
+                      <option
+                        v-for="opcao in classesAnticorpo"
+                        :key="opcao.valor"
+                        :value="opcao.valor"
+                      >
                         {{ opcao.rotulo }}
                       </option>
                     </select>
                   </td>
                   <td>
-                    <button type="button" class="icone-botao" title="Remover linha" @click="removerAnticorpo(indice)">
+                    <button
+                      type="button"
+                      class="icone-botao"
+                      title="Remover linha"
+                      @click="removerAnticorpo(ih, indice)"
+                    >
                       <Trash2 :size="14" />
                     </button>
                   </td>
@@ -405,21 +882,54 @@
               </tbody>
             </table>
           </div>
-          <button type="button" class="botao botao--leve" @click="adicionarAnticorpo">
+          <button
+            type="button"
+            class="botao botao--leve"
+            @click="adicionarAnticorpo(ih)"
+          >
             <Plus :size="14" /> Adicionar anticorpo
           </button>
-          <ConferenciaTabela :conferencia="ih.anticorposConferencia" @confirmar="confirmar(ih.anticorposConferencia)"
-            @desfazer="desfazerConferencia(ih.anticorposConferencia)" />
+          <ConferenciaTabela
+            :conferencia="ih.anticorposConferencia"
+            @confirmar="confirmar(ih.anticorposConferencia)"
+            @desfazer="desfazerConferencia(ih.anticorposConferencia)"
+          />
 
           <div class="grade">
             <CampoRevisao :campo="ih.amostra" v-bind="eventos(ih.amostra)" />
-            <CampoRevisao :campo="ih.metodologia" v-bind="eventos(ih.metodologia)" />
-            <CampoRevisao :campo="ih.dataExame" tipo="date" v-bind="eventos(ih.dataExame)" />
-            <CampoRevisao :campo="ih.solicitante" v-bind="eventos(ih.solicitante)" />
-            <CampoRevisao class="grade__inteira" :campo="ih.responsavelTecnico" tipo="colaborador"
-              v-bind="eventos(ih.responsavelTecnico)" />
+            <CampoRevisao
+              :campo="ih.metodologia"
+              v-bind="eventos(ih.metodologia)"
+            />
+            <CampoRevisao
+              :campo="ih.dataExame"
+              tipo="date"
+              v-bind="eventos(ih.dataExame)"
+            />
+            <CampoRevisao
+              :campo="ih.solicitante"
+              v-bind="eventos(ih.solicitante)"
+            />
+            <CampoRevisao
+              class="grade__inteira"
+              :campo="ih.responsavelTecnico"
+              tipo="colaborador"
+              v-bind="eventos(ih.responsavelTecnico)"
+            />
           </div>
         </SecaoRevisao>
+
+        <div v-if="revisaoEhMinha && !finalizada" class="adicionar-exame">
+          <button
+            v-for="documento in DOCUMENTOS_DA_FICHA.slice(1)"
+            :key="documento"
+            type="button"
+            class="botao"
+            @click="adicionarExame(documento)"
+          >
+            <Plus :size="14" /> {{ documento }}
+          </button>
+        </div>
       </div>
     </div>
 
@@ -436,616 +946,1121 @@
             Faça login para salvar, recusar ou aprovar.
             <router-link :to="{ name: 'login' }">Entrar</router-link>
           </small>
-          <small v-else-if="!revisaoEhMinha && !finalizada" class="acoes__aviso">
-            Inicie ou assuma a revisão (no topo da página) para salvar, recusar ou aprovar.
+          <small
+            v-else-if="!revisaoEhMinha && !finalizada"
+            class="acoes__aviso"
+          >
+            Inicie ou assuma a revisão (no topo da página) para salvar, recusar
+            ou aprovar.
           </small>
           <small v-else-if="falta" class="acoes__aviso">
-            Indique se a ficha é de um paciente já cadastrado (na Identificação) antes de aprovar.
-            <button type="button" class="acoes__ir" @click="mostrarOndeFalta">Mostrar onde</button>
+            Indique se a ficha é de um paciente já cadastrado (na Identificação)
+            antes de aprovar.
+            <button type="button" class="acoes__ir" @click="mostrarOndeFalta">
+              Mostrar onde
+            </button>
           </small>
           <small v-else-if="conferencia.podeAprovar">
-            {{ conferencia.resolvidos }} de {{ conferencia.total }} itens preenchidos ou conferidos • revise antes de
-            aprovar.
+            {{ conferencia.resolvidos }} de {{ conferencia.total }} itens
+            preenchidos ou conferidos • revise antes de aprovar.
           </small>
           <small v-else class="acoes__aviso">
-            {{ conferencia.bloqueios.join(' ') }}
-            <button type="button" class="acoes__ir" @click="mostrarOndeFalta">Mostrar onde</button>
+            {{ conferencia.bloqueios.join(" ") }}
+            <button type="button" class="acoes__ir" @click="mostrarOndeFalta">
+              Mostrar onde
+            </button>
           </small>
         </div>
       </div>
       <div class="acoes__botoes">
-        <button type="button" class="botao" :disabled="salvando || !revisaoEhMinha" @click="recusar">
+        <button
+          type="button"
+          class="botao"
+          :disabled="salvando || !revisaoEhMinha"
+          @click="recusar"
+        >
           <Ban :size="14" /> Recusar
         </button>
-        <button type="button" class="botao" :disabled="salvando || !revisaoEhMinha" @click="sinalizarPendencia">
+        <button
+          type="button"
+          class="botao"
+          :disabled="salvando || !revisaoEhMinha"
+          @click="sinalizarPendencia"
+        >
           <Flag :size="14" /> Sinalizar pendência
         </button>
-        <button type="button" class="botao" :disabled="salvando || !revisaoEhMinha" @click="salvarRascunho">Salvar
-          rascunho</button>
-        <button type="button" class="botao botao--primario"
-          :disabled="salvando || !revisaoEhMinha" @click="aprovar">
+        <button
+          type="button"
+          class="botao"
+          :disabled="salvando || !revisaoEhMinha"
+          @click="salvarRascunho"
+        >
+          Salvar rascunho
+        </button>
+        <button
+          type="button"
+          class="botao botao--primario"
+          :disabled="salvando || !revisaoEhMinha"
+          @click="aprovar"
+        >
           <Check :size="14" /> Aprovar e salvar
         </button>
       </div>
     </footer>
   </section>
-  <DialogoRecusa v-if="recusando" @confirmar="confirmarRecusa" @fechar="recusando = false" />
-  <DialogoPesquisarPaciente v-if="pesquisandoPaciente" :nome-inicial="ficha.identificacao.nome.valor ?? ''"
-    @selecionar="vincularPaciente" @fechar="pesquisandoPaciente = false" />
-  <DialogoPendencia v-if="pendenciando" @confirmar="confirmarPendencia" @fechar="pendenciando = false" />
-  <DialogoConfirmacao v-if="assumindo && revisor" titulo="Assumir revisão"
+  <DialogoRecusa
+    v-if="recusando"
+    @confirmar="confirmarRecusa"
+    @fechar="recusando = false"
+  />
+  <DialogoPesquisarPaciente
+    v-if="pesquisandoPaciente"
+    :nome-inicial="ficha.identificacao.nome.valor ?? ''"
+    @selecionar="vincularPaciente"
+    @fechar="pesquisandoPaciente = false"
+  />
+  <DialogoPendencia
+    v-if="pendenciando"
+    @confirmar="confirmarPendencia"
+    @fechar="pendenciando = false"
+  />
+  <DialogoConfirmacao
+    v-if="assumindo && revisor"
+    titulo="Assumir revisão"
     :texto="`${revisor.nome} está revisando esta ficha. Ao assumir, a revisão passa para você e fica registrada na auditoria.`"
-    campo-texto="Por que você vai assumir? (opcional)" placeholder="Ex.: a colega está de folga"
-    rotulo-confirmar="Assumir revisão" @confirmar="confirmarAssumir" @fechar="assumindo = false" />
+    campo-texto="Por que você vai assumir? (opcional)"
+    placeholder="Ex.: a colega está de folga"
+    rotulo-confirmar="Assumir revisão"
+    @confirmar="confirmarAssumir"
+    @fechar="assumindo = false"
+  />
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import {
-  AlertTriangle, ArrowLeft, Ban, Check, ClipboardCheck, ClipboardList, Flag, Link2, Minus, Plus, Search, Trash2,
-  UserCheck, Users
-} from '@lucide/vue'
-import PageHeader from '@/components/PageHeader.vue'
-import ResumoImunohematologico from '@/components/ResumoImunohematologico.vue'
-import CampoRevisao from '@/components/revisao/CampoRevisao.vue'
-import ConferenciaTabela from '@/components/revisao/ConferenciaTabela.vue'
-import DocumentoOriginal, { ArquivoDocumento } from '@/components/revisao/DocumentoOriginal.vue'
-import SecaoRevisao from '@/components/revisao/SecaoRevisao.vue'
+  computed,
+  defineComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
+import { useRoute, useRouter } from "vue-router";
 import {
-  alteracoesDaIdentificacao, alteracoesDaImunohematologia, alteracoesDasTransfusoes,
-  alteracoesDosKits, fichaDaExtracao, indicePesquisaPrincipal, tiposDosKits
-} from '@/domain/conversaoApi'
-import { ANTIGENOS_FICHA_FENOTIPAGEM, extrairAnticorpos, Reacao, REACOES } from '@/domain/fenotipo'
-import { DadosImunohematologicos } from '@/domain/resumoImunohematologico'
+  AlertTriangle,
+  ArrowLeft,
+  Ban,
+  Check,
+  ClipboardCheck,
+  ClipboardList,
+  Flag,
+  Link2,
+  Minus,
+  Plus,
+  Search,
+  Trash2,
+  UserCheck,
+  Users,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pencil,
+} from "@lucide/vue";
+import PageHeader from "@/components/PageHeader.vue";
+import ResumoImunohematologico from "@/components/ResumoImunohematologico.vue";
+import CampoRevisao from "@/components/revisao/CampoRevisao.vue";
+import ConferenciaTabela from "@/components/revisao/ConferenciaTabela.vue";
+import DocumentoOriginal, {
+  ArquivoDocumento,
+} from "@/components/revisao/DocumentoOriginal.vue";
+import SecaoRevisao from "@/components/revisao/SecaoRevisao.vue";
 import {
-  CampoRevisavel, Conferencia, confirmarConferencia, criarFichaVazia, criarTransfusaoVazia, desfazerConferencia, MotivoRecusa,
-  desfazerNaoConsta, DOCUMENTOS_DA_FICHA, editarCampo, marcarNaoConsta, resumirConferencia, STATUS_FICHA, RESULTADOS_TESTE, RESULTADOS_PROVA_CRUZADA, FichaEmRevisao,
-  CLASSES_ANTICORPO
-} from '@/domain/revisao'
+  alteracoesDaIdentificacao,
+  alteracoesDaImunohematologia,
+  alteracoesDasTransfusoes,
+  alteracoesDosKits,
+  fichaDaExtracao,
+  tiposDosKits,
+} from "@/domain/conversaoApi";
 import {
-  aprovarFicha, buscarFicha, recusarFicha, salvarAlteracoes, sinalizarPendenciaFicha, urlArquivoDocumento, assumirRevisao,
-  iniciarRevisao, AlteracaoApi, buscarSemelhantes, PacienteSemelhanteApi, PendenciaApi, buscarFichaCompleta,
-  FichaCompletaApi
-} from '@/services/api'
-import DialogoPesquisarPaciente from '@/components/revisao/DialogoPesquisarPaciente.vue'
-import SecaoKits from '@/components/ficha-completa/SecaoKits.vue'
-import SecaoPesquisas from '@/components/ficha-completa/SecaoPesquisas.vue'
-import { compararComBanco, Divergencia, identificacaoDoBanco, textoDoValor } from '@/domain/vinculoPaciente'
-import { estaAutenticado, idUsuarioAtual, usuarioLogado } from '@/services/sessao'
-import CampoData from '@/components/CampoData.vue'
-import { formatarData, formatarDataHora } from '@/utils/formatacao'
-import { avisar, fecharErros } from '@/composables/useAvisos'
-import { mensagemErroLeitura } from '@/utils/erros'
-import CampoColaborador from '@/components/revisao/CampoColaborador.vue'
-import CampoCidade from '@/components/revisao/CampoCidade.vue'
-import LegendaEstados from '@/components/revisao/LegendaEstados.vue'
-import DialogoRecusa from '@/components/revisao/DialogoRecusa.vue'
-import DialogoPendencia from '@/components/revisao/DialogoPendencia.vue'
-import DialogoConfirmacao from '@/components/DialogoConfirmacao.vue'
+  ANTIGENOS_FICHA_FENOTIPAGEM,
+  extrairAnticorpos,
+  Reacao,
+  REACOES,
+} from "@/domain/fenotipo";
+import { DadosImunohematologicos } from "@/domain/resumoImunohematologico";
 import {
-  OPCOES_ABO_RH, OPCOES_RACA, OPCOES_SEXO, ROTULO_ABO_RH, traduzirAboRh, traduzirResultadoTeste
-} from '@/domain/traducao'
-
+  CampoRevisavel,
+  Conferencia,
+  confirmarConferencia,
+  criarFichaVazia,
+  criarTransfusaoVazia,
+  desfazerConferencia,
+  doGrupo,
+  MotivoRecusa,
+  desfazerNaoConsta,
+  desfazerEdicao,
+  DOCUMENTOS_DA_FICHA,
+  editarCampo,
+  marcarNaoConsta,
+  resumirConferencia,
+  STATUS_FICHA,
+  RESULTADOS_TESTE,
+  RESULTADOS_PROVA_CRUZADA,
+  FichaEmRevisao,
+  ImunohematologiaRevisao,
+  CLASSES_ANTICORPO,
+  TransfusaoRevisao,
+} from "@/domain/revisao";
+import {
+  aprovarFicha,
+  buscarFicha,
+  recusarFicha,
+  salvarAlteracoes,
+  sinalizarPendenciaFicha,
+  urlArquivoDocumento,
+  assumirRevisao,
+  iniciarRevisao,
+  AlteracaoApi,
+  buscarSemelhantes,
+  PacienteSemelhanteApi,
+  PendenciaApi,
+  buscarFichaCompleta,
+  FichaCompletaApi,
+  listarInstituicoes,
+  TransfusaoApi,
+} from "@/services/api";
+import DialogoPesquisarPaciente from "@/components/revisao/DialogoPesquisarPaciente.vue";
+import SecaoKits from "@/components/ficha-completa/SecaoKits.vue";
+import SecaoPesquisas from "@/components/ficha-completa/SecaoPesquisas.vue";
+import {
+  compararComBanco,
+  diferencasDaTransfusao,
+  Divergencia,
+  transfusaoDoBanco,
+  identificacaoDoBanco,
+  textoDoValor,
+} from "@/domain/vinculoPaciente";
+import {
+  estaAutenticado,
+  idUsuarioAtual,
+  usuarioLogado,
+} from "@/services/sessao";
+import CampoData from "@/components/CampoData.vue";
+import { formatarData, formatarDataHora } from "@/utils/formatacao";
+import { avisar, fecharErros } from "@/composables/useAvisos";
+import { mensagemErroLeitura } from "@/utils/erros";
+import CampoColaborador from "@/components/revisao/CampoColaborador.vue";
+import CampoCidade from "@/components/revisao/CampoCidade.vue";
+import LegendaEstados from "@/components/revisao/LegendaEstados.vue";
+import DialogoRecusa from "@/components/revisao/DialogoRecusa.vue";
+import DialogoPendencia from "@/components/revisao/DialogoPendencia.vue";
+import DialogoConfirmacao from "@/components/DialogoConfirmacao.vue";
+import {
+  OPCOES_ABO_RH,
+  OPCOES_RACA,
+  OPCOES_SEXO,
+  ROTULO_ABO_RH,
+  traduzirAboRh,
+  traduzirResultadoTeste,
+} from "@/domain/traducao";
 
 interface Mensagem {
-  tipo: 'sucesso' | 'info' | 'alerta'
-  texto: string
+  tipo: "sucesso" | "info" | "alerta";
+  texto: string;
 }
 
 function tipoPeloNome(nome: string): string {
-  if (/\.pdf$/i.test(nome)) return 'application/pdf'
-  if (/\.png$/i.test(nome)) return 'image/png'
-  return 'image/jpeg'
+  if (/\.pdf$/i.test(nome)) return "application/pdf";
+  if (/\.png$/i.test(nome)) return "image/png";
+  return "image/jpeg";
 }
 
+type Lado = "banco" | "ficha";
+const lados: Lado[] = ["banco", "ficha"];
+
 export default defineComponent({
-  name: 'RevisarFichaView',
+  name: "RevisarFichaView",
   components: {
-    AlertTriangle, ArrowLeft, Ban, Check, ClipboardCheck, ClipboardList, Flag, Link2, Minus, Plus, Search, Trash2,
-    UserCheck, Users, DialogoPesquisarPaciente, SecaoKits, SecaoPesquisas,
-    PageHeader, ResumoImunohematologico, CampoRevisao, ConferenciaTabela, DocumentoOriginal, SecaoRevisao, CampoData,
-    CampoColaborador, CampoCidade, LegendaEstados, DialogoRecusa, DialogoPendencia, DialogoConfirmacao
+    AlertTriangle,
+    ArrowLeft,
+    Ban,
+    Check,
+    ClipboardCheck,
+    ClipboardList,
+    Flag,
+    Link2,
+    Minus,
+    Plus,
+    Search,
+    Trash2,
+    UserCheck,
+    Users,
+    PanelLeftClose,
+    PanelLeftOpen,
+    Pencil,
+    DialogoPesquisarPaciente,
+    SecaoKits,
+    SecaoPesquisas,
+    PageHeader,
+    ResumoImunohematologico,
+    CampoRevisao,
+    ConferenciaTabela,
+    DocumentoOriginal,
+    SecaoRevisao,
+    CampoData,
+    CampoColaborador,
+    CampoCidade,
+    LegendaEstados,
+    DialogoRecusa,
+    DialogoPendencia,
+    DialogoConfirmacao,
   },
   setup() {
-    const rota = useRoute()
-    const roteador = useRouter()
-    const ficha = reactive(criarFichaVazia())
-    const ih = computed(() => ficha.imunohematologia)
-    const pagina = ref(1)
-    const mensagem = ref<Mensagem | null>(null)
-    const arquivo = ref<ArquivoDocumento | null>(null)
-    const fichaId = computed(() => (rota.params.fichaId as string | undefined) || null)
-    const carregando = ref(false)
-    const salvando = ref(false)
-    const revisor = ref<{ id: number; nome: string } | null>(null)
+    const rota = useRoute();
+    const roteador = useRouter();
+    const ficha = reactive(criarFichaVazia());
+    const pagina = ref(1);
+    const mensagem = ref<Mensagem | null>(null);
+    const arquivo = ref<ArquivoDocumento | null>(null);
+    const fichaId = computed(
+      () => (rota.params.fichaId as string | undefined) || null,
+    );
+    const carregando = ref(false);
+    const salvando = ref(false);
+    const revisor = ref<{ id: number; nome: string } | null>(null);
     // Motivo da última pendência: aparece enquanto a ficha está com pendência ou em revisão de novo.
-    const pendencia = ref<PendenciaApi | null>(null)
-    const pendenciaVisivel = computed(() => ficha.status === 'COM_PENDENCIA' || ficha.status === 'EM_REVISAO')
-    const original = ref<FichaEmRevisao | null>(null)
-    const indicePesquisa = ref<number | null>(null)
-    const tiposNoBackend = ref<(string | null)[]>([])
-    const recusando = ref(false)
-    const pendenciando = ref(false)
-    const assumindo = ref(false)
-    const semelhantes = ref<PacienteSemelhanteApi[]>([])
+    const pendencia = ref<PendenciaApi | null>(null);
+    const pendenciaVisivel = computed(
+      () => ficha.status === "COM_PENDENCIA" || ficha.status === "EM_REVISAO",
+    );
+    const original = ref<FichaEmRevisao | null>(null);
+    const tiposNoBackend = ref<(string | null)[]>([]);
+    const recusando = ref(false);
+    const pendenciando = ref(false);
+    const assumindo = ref(false);
+    const semelhantes = ref<PacienteSemelhanteApi[]>([]);
     // undefined = ainda não escolheu; null = é outra pessoa (paciente novo); texto = id do paciente existente.
-    const pacienteEscolhido = ref<string | null | undefined>(undefined)
-    const falta = computed(() => semelhantes.value.length > 0 && pacienteEscolhido.value === undefined)
+    const pacienteEscolhido = ref<string | null | undefined>(undefined);
+    const falta = computed(
+      () =>
+        semelhantes.value.length > 0 && pacienteEscolhido.value === undefined,
+    );
 
     // "Pesquisar paciente": ficha ligada a um paciente do banco. Os dados dele preenchem a revisão;
     // onde o cadastro e a ficha nova diferem, a revisora escolhe (divergencias) antes de aprovar.
-    const pesquisandoPaciente = ref(false)
-    const vinculo = ref<FichaCompletaApi | null>(null)
-    const divergencias = ref<Divergencia[]>([])
-    let identificacaoAntes: string | null = null
+    const pesquisandoPaciente = ref(false);
+    const pdfOculto = ref(false);
+    const vinculo = ref<FichaCompletaApi | null>(null);
+    const divergencias = ref<Divergencia[]>([]);
+    // Lado escolhido em cada divergência; o valor de cada lado pode ser corrigido na própria tabela
+    const escolhas = ref<Record<string, Lado>>({});
+    const pendentes = computed(
+      () =>
+        divergencias.value.filter((d) => escolhas.value[d.campo] === undefined)
+          .length,
+    );
+    // Nome, nascimento ou mãe diferentes: talvez seja outra pessoa (alerta vermelho acima da tabela)
+    const divergenciaCritica = computed(() => {
+      const campos = divergencias.value
+        .filter((d) => ["nome", "dataNascimento", "nomeMae"].includes(d.campo))
+        .map((d, i) =>
+          i
+            ? ficha.identificacao[d.campo].rotulo.toLowerCase()
+            : ficha.identificacao[d.campo].rotulo,
+        );
+      return campos.length
+        ? `${new Intl.ListFormat("pt-BR").format(campos)} diverge${
+            campos.length > 1 ? "m" : ""
+          }`
+        : "";
+    });
+    let identificacaoAntes: string | null = null;
     // Guardado na aba (sessionStorage) para o vínculo e as escolhas sobreviverem a recarregar a página.
-    interface VinculoSalvo { pacienteId: string; escolhas: Record<string, string> }
-    const chaveVinculo = () => `vinculo-ficha-${fichaId.value}`
+    interface VinculoSalvo {
+      pacienteId: string;
+      escolhas: Record<string, string>;
+      transfusoes?: string[]; // nº das doações do prontuário abertas em "Editar"
+    }
+    const chaveVinculo = () => `vinculo-ficha-${fichaId.value}`;
     function lerVinculo(): VinculoSalvo | null {
-      try { return JSON.parse(sessionStorage.getItem(chaveVinculo()) ?? 'null') } catch { return null }
+      try {
+        return JSON.parse(sessionStorage.getItem(chaveVinculo()) ?? "null");
+      } catch {
+        return null;
+      }
     }
     function gravarVinculo(dados: VinculoSalvo | null) {
       try {
-        if (dados) sessionStorage.setItem(chaveVinculo(), JSON.stringify(dados))
-        else sessionStorage.removeItem(chaveVinculo())
-      } catch { /* sem sessionStorage o vínculo vale só até recarregar */ }
+        if (dados)
+          sessionStorage.setItem(chaveVinculo(), JSON.stringify(dados));
+        else sessionStorage.removeItem(chaveVinculo());
+      } catch {
+        /* sem sessionStorage o vínculo vale só até recarregar */
+      }
     }
 
     async function vincularPaciente(id: string) {
       try {
-        const completo = await buscarFichaCompleta(id)
+        const completo = await buscarFichaCompleta(id);
         // Trocou de paciente: volta a identificação lida da ficha antes de comparar com o novo
-        if (identificacaoAntes) Object.assign(ficha.identificacao, JSON.parse(identificacaoAntes))
-        else identificacaoAntes = JSON.stringify(ficha.identificacao)
-        const salvo = lerVinculo()
-        const escolhas = salvo?.pacienteId === id ? salvo.escolhas : {}
-        const banco = identificacaoDoBanco(completo.paciente)
-        const comparacao = compararComBanco(ficha.identificacao, banco)
-        comparacao.preencher.forEach(campo => editarCampo(ficha.identificacao[campo], banco[campo] ?? ''))
-        divergencias.value = comparacao.divergencias
-          .filter(d => escolhas[d.campo] !== ficha.identificacao[d.campo].valor)
-        vinculo.value = completo
-        pacienteEscolhido.value = id
-        gravarVinculo({ pacienteId: id, escolhas })
-        if (divergencias.value.length) {
-          avisar('alerta', `${divergencias.value.length} campo(s) diferentes do cadastro. Escolha o valor certo ` +
-            'na Identificação antes de aprovar.')
+        if (identificacaoAntes)
+          Object.assign(ficha.identificacao, JSON.parse(identificacaoAntes));
+        else identificacaoAntes = JSON.stringify(ficha.identificacao);
+        const salvo = lerVinculo();
+        const anteriores = salvo?.pacienteId === id ? salvo.escolhas : {};
+        const banco = identificacaoDoBanco(completo.paciente);
+        const comparacao = compararComBanco(ficha.identificacao, banco);
+        comparacao.preencher.forEach((campo) =>
+          editarCampo(ficha.identificacao[campo], banco[campo] ?? ""),
+        );
+        divergencias.value = comparacao.divergencias;
+        escolhas.value = {};
+        vinculo.value = completo;
+        pacienteEscolhido.value = id;
+        editandoTransfusoes.value = (salvo?.pacienteId === id && salvo.transfusoes) || [];
+        gravarVinculo({ pacienteId: id, escolhas: {}, transfusoes: editandoTransfusoes.value });
+        // Recarregou a página: reaplica o que a revisora já tinha escolhido
+        divergencias.value
+          .filter((d) => lados.includes(anteriores[d.campo] as Lado))
+          .forEach((d) => escolherValor(d, anteriores[d.campo] as Lado));
+        if (pendentes.value) {
+          avisar(
+            "alerta",
+            `${pendentes.value} campo(s) diferentes do cadastro. Escolha o valor certo ` +
+              "na Identificação antes de aprovar.",
+          );
         }
       } catch (e) {
-        avisar('erro', (e as Error).message)
+        avisar("erro", (e as Error).message);
       }
     }
 
-    function escolherValor(d: Divergencia, valor: string) {
-      editarCampo(ficha.identificacao[d.campo], valor)
-      divergencias.value = divergencias.value.filter(x => x !== d)
-      const salvo = lerVinculo()
-      if (salvo) gravarVinculo({ ...salvo, escolhas: { ...salvo.escolhas, [d.campo]: valor } })
+    function escolherValor(d: Divergencia, lado: Lado) {
+      editarCampo(ficha.identificacao[d.campo], d[lado]);
+      escolhas.value = { ...escolhas.value, [d.campo]: lado };
+      const salvo = lerVinculo();
+      if (salvo)
+        gravarVinculo({
+          ...salvo,
+          escolhas: { ...salvo.escolhas, [d.campo]: lado },
+        });
+    }
+
+    // Corrigir um valor na tabela já escolhe esse lado
+    function editarDivergencia(d: Divergencia, lado: Lado, valor: string | null | Event) {
+      d[lado] = valor instanceof Event ? (valor.target as HTMLInputElement).value : (valor ?? "");
+      escolherValor(d, lado);
+    }
+
+    function escolherTodos(lado: Lado) {
+      divergencias.value.forEach((d) => escolherValor(d, lado));
     }
 
     function desvincular() {
-      if (identificacaoAntes) Object.assign(ficha.identificacao, JSON.parse(identificacaoAntes))
-      identificacaoAntes = null
-      vinculo.value = null
-      divergencias.value = []
-      pacienteEscolhido.value = undefined
-      gravarVinculo(null)
+      if (identificacaoAntes)
+        Object.assign(ficha.identificacao, JSON.parse(identificacaoAntes));
+      identificacaoAntes = null;
+      vinculo.value = null;
+      divergencias.value = [];
+      pacienteEscolhido.value = undefined;
+      gravarVinculo(null);
     }
 
     // Escolher um dos "possíveis pacientes" também puxa os dados dele
-    watch(pacienteEscolhido, id => {
-      if (typeof id === 'string' && id !== vinculo.value?.paciente.id) vincularPaciente(id)
-    })
+    watch(pacienteEscolhido, (id) => {
+      if (typeof id === "string" && id !== vinculo.value?.paciente.id)
+        vincularPaciente(id);
+    });
 
-    const doacaoNoBanco = (numero: string | null) =>
-      !!numero && !!vinculo.value?.transfusoes.some(t => t.numeroDoacao === numero.trim())
+    // Instituições ativas para o select. Sem cidade, a instituição vale como Cuiabá / MT (todas são de lá).
+    const instituicoes = ref<string[]>([]);
+    listarInstituicoes()
+      .then((lista) => {
+        instituicoes.value = lista.map((i) => i.nome);
+      })
+      .catch(() => undefined);
+    function escolherInstituicao(linha: TransfusaoRevisao) {
+      if (linha.instituicaoDestino && !linha.destino)
+        linha.destino = "Cuiabá / MT";
+      marcarEditado(ficha.transfusoesConferencia);
+    }
+
     const kitsNoBanco = (documento: string) =>
-      !vinculo.value ? [] : documento === 'ID-DiaPanel' ? vinculo.value.kitsDiaPanel : vinculo.value.kitsDiaCell
-    const revisaoEhMinha = computed(() =>
-      ficha.status === 'EM_REVISAO' && revisor.value !== null && String(revisor.value.id) === idUsuarioAtual.value
-    )
+      !vinculo.value
+        ? []
+        : documento === "ID-DiaPanel"
+        ? vinculo.value.kitsDiaPanel
+        : vinculo.value.kitsDiaCell;
+    const revisaoEhMinha = computed(
+      () =>
+        ficha.status === "EM_REVISAO" &&
+        revisor.value !== null &&
+        String(revisor.value.id) === idUsuarioAtual.value,
+    );
 
-    const conferencia = computed(() => resumirConferencia(ficha))
+    const conferencia = computed(() => resumirConferencia(ficha));
     const percentual = computed(() =>
-      Math.round((conferencia.value.resolvidos / conferencia.value.total) * 100)
-    )
-    const finalizada = computed(() => ficha.status === 'VALIDADA' || ficha.status === 'RECUSADA')
+      Math.round(
+        (conferencia.value.resolvidos / conferencia.value.total) * 100,
+      ),
+    );
+    const finalizada = computed(
+      () => ficha.status === "VALIDADA" || ficha.status === "RECUSADA",
+    );
 
     const titulo = computed(() => {
-      const nome = ficha.identificacao.nome.valor
-      return nome ? `Revisar ficha de ${nome}` : 'Revisar ficha'
-    })
+      const nome = ficha.identificacao.nome.valor;
+      return nome ? `Revisar ficha de ${nome}` : "Revisar ficha";
+    });
 
-    const subtitulo = computed(() => arquivo.value
-      ? `${arquivo.value.nome} • ficha de ${DOCUMENTOS_DA_FICHA.length} páginas: ${DOCUMENTOS_DA_FICHA.join(', ')}`
-      : 'Selecione o documento digitalizado e preencha os campos conforme o original.'
-    )
+    const subtitulo = computed(() =>
+      arquivo.value
+        ? `${arquivo.value.nome} • ficha de ${
+            DOCUMENTOS_DA_FICHA.length
+          } páginas: ${DOCUMENTOS_DA_FICHA.join(", ")}`
+        : "Selecione o documento digitalizado e preencha os campos conforme o original.",
+    );
 
-    const statusFicha = computed(() => STATUS_FICHA[ficha.status])
+    const statusFicha = computed(() => STATUS_FICHA[ficha.status]);
+
+    // Seção sem nada lido pela IA vem recolhida (ficha nova digitada à mão abre tudo).
+    const semLeitura = (itens: Conferencia[]) =>
+      !!fichaId.value && itens.every((c) => c.estado === "vazio");
 
     // Mini-índice: mesma numeração das seções, para pular direto para uma delas.
     const indiceSecoes = computed(() => [
-      { numero: 1, titulo: 'Identificação' },
-      { numero: 2, titulo: 'Ficha transfusional' },
-      ...ficha.pesquisas.map((pesquisa, i) => ({ numero: i + 3, titulo: pesquisa.documento })),
-      { numero: ficha.pesquisas.length + 3, titulo: 'Pesquisa imuno-hematológica' }
-    ])
+      { numero: 1, titulo: "Identificação" },
+      { numero: 2, titulo: "Ficha transfusional" },
+      ...ficha.pesquisas.map((pesquisa, i) => ({
+        numero: i + 3,
+        titulo: pesquisa.documento,
+      })),
+      ...ficha.imunohematologias.map((_, j) => ({
+        numero: ficha.pesquisas.length + 3 + j,
+        titulo: "Pesquisa imuno-hematológica",
+      })),
+    ]);
 
     // Sugestões de hemocomponente: siglas comuns + as que já aparecem nesta ficha (o campo continua livre).
-    const SIGLAS_HEMOCOMPONENTE = ['CH', 'CHD', 'CHDF', 'CHF', 'CHI', 'CP', 'CPAF', 'PFC', 'CRIO']
-    const hemocomponentes = computed(() => Array.from(new Set([
-      ...SIGLAS_HEMOCOMPONENTE,
-      ...ficha.transfusoes.map(t => t.tipoHemocomponente?.trim().toUpperCase()).filter((t): t is string => !!t)
-    ])))
+    const SIGLAS_HEMOCOMPONENTE = [
+      "CH",
+      "CHD",
+      "CHDF",
+      "CHF",
+      "CHI",
+      "CP",
+      "CPAF",
+      "PFC",
+      "CRIO",
+    ];
+    const hemocomponentes = computed(() =>
+      Array.from(
+        new Set([
+          ...SIGLAS_HEMOCOMPONENTE,
+          ...ficha.transfusoes
+            .map((t) => t.tipoHemocomponente?.trim().toUpperCase())
+            .filter((t): t is string => !!t),
+        ]),
+      ),
+    );
 
     function irParaSecao(numero: number) {
-      document.getElementById(`secao-${numero}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      document
+        .getElementById(`secao-${numero}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     function trocarArquivo(novo: ArquivoDocumento | null) {
-      if (arquivo.value?.url.startsWith('blob:')) URL.revokeObjectURL(arquivo.value.url)
-      arquivo.value = novo
-      pagina.value = 1
+      if (arquivo.value?.url.startsWith("blob:"))
+        URL.revokeObjectURL(arquivo.value.url);
+      arquivo.value = novo;
+      pagina.value = 1;
     }
 
     function selecionarArquivo(novo: File) {
-      trocarArquivo({ nome: novo.name, tipo: novo.type, url: URL.createObjectURL(novo) })
+      trocarArquivo({
+        nome: novo.name,
+        tipo: novo.type,
+        url: URL.createObjectURL(novo),
+      });
     }
 
     async function carregar(id: string | null) {
-      mensagem.value = null
+      mensagem.value = null;
       if (!id) {
-        Object.assign(ficha, criarFichaVazia())
-        revisor.value = null
-        original.value = null
-        indicePesquisa.value = null
-        tiposNoBackend.value = []
-        semelhantes.value = []
-        trocarArquivo(null)
-        return
+        Object.assign(ficha, criarFichaVazia());
+        revisor.value = null;
+        original.value = null;
+        tiposNoBackend.value = [];
+        semelhantes.value = [];
+        trocarArquivo(null);
+        return;
       }
-      carregando.value = true
+      carregando.value = true;
       try {
-        const detalhe = await buscarFicha(id)
-        Object.assign(ficha, fichaDaExtracao(detalhe))
-        original.value = fichaDaExtracao(detalhe)
-        indicePesquisa.value = indicePesquisaPrincipal(detalhe)
-        tiposNoBackend.value = tiposDosKits(detalhe)
-        revisor.value = detalhe.revisor
-        pendencia.value = detalhe.pendencia ?? null
-        vinculo.value = null
-        divergencias.value = []
-        identificacaoAntes = null
-        const salvo = lerVinculo()
-        if (salvo && detalhe.status === 'EM_REVISAO') vincularPaciente(salvo.pacienteId)
-        carregarSemelhantes()
-        const nomeArquivo = detalhe.documento.nomeOriginal
-        trocarArquivo({ nome: nomeArquivo, tipo: tipoPeloNome(nomeArquivo), url: urlArquivoDocumento(detalhe.documento.id) })
-        if (detalhe.erroLeitura) mensagem.value = { tipo: 'alerta', texto: `Leitura da IA: ${mensagemErroLeitura(detalhe.erroLeitura)}` }
+        const detalhe = await buscarFicha(id);
+        Object.assign(ficha, fichaDaExtracao(detalhe));
+        original.value = fichaDaExtracao(detalhe);
+        tiposNoBackend.value = tiposDosKits(detalhe);
+        revisor.value = detalhe.revisor;
+        pendencia.value = detalhe.pendencia ?? null;
+        vinculo.value = null;
+        divergencias.value = [];
+        identificacaoAntes = null;
+        const salvo = lerVinculo();
+        if (salvo && detalhe.status === "EM_REVISAO")
+          vincularPaciente(salvo.pacienteId);
+        carregarSemelhantes();
+        const nomeArquivo = detalhe.documento.nomeOriginal;
+        trocarArquivo({
+          nome: nomeArquivo,
+          tipo: tipoPeloNome(nomeArquivo),
+          url: urlArquivoDocumento(detalhe.documento.id),
+        });
+        if (detalhe.erroLeitura)
+          mensagem.value = {
+            tipo: "alerta",
+            texto: `Leitura da IA: ${mensagemErroLeitura(detalhe.erroLeitura)}`,
+          };
       } catch (erro) {
-        mensagem.value = { tipo: 'alerta', texto: (erro as Error).message }
+        mensagem.value = { tipo: "alerta", texto: (erro as Error).message };
       } finally {
-        carregando.value = false
+        carregando.value = false;
       }
     }
 
     async function comecarRevisao() {
-      if (!fichaId.value) return
-      salvando.value = true
+      if (!fichaId.value) return;
+      salvando.value = true;
       try {
-        const resposta = await iniciarRevisao(fichaId.value)
-        ficha.status = resposta.status
-        revisor.value = resposta.revisor
-        avisar('sucesso', 'Revisão iniciada. A ficha agora está com você.')
+        const resposta = await iniciarRevisao(fichaId.value);
+        ficha.status = resposta.status;
+        revisor.value = resposta.revisor;
+        avisar("sucesso", "Revisão iniciada. A ficha agora está com você.");
       } catch (e) {
-        avisar('erro', (e as Error).message)
+        avisar("erro", (e as Error).message);
       } finally {
-        salvando.value = false
+        salvando.value = false;
       }
     }
 
     function tomarRevisao() {
-      assumindo.value = true
+      assumindo.value = true;
     }
 
     async function confirmarAssumir(justificativa: string | null) {
-      assumindo.value = false
-      if (!fichaId.value) return
-      salvando.value = true
+      assumindo.value = false;
+      if (!fichaId.value) return;
+      salvando.value = true;
       try {
-        const resposta = await assumirRevisao(fichaId.value, justificativa)
-        revisor.value = resposta.revisor
-        avisar('sucesso', 'Você assumiu a revisão desta ficha.')
+        const resposta = await assumirRevisao(fichaId.value, justificativa);
+        revisor.value = resposta.revisor;
+        avisar("sucesso", "Você assumiu a revisão desta ficha.");
       } catch (e) {
-        avisar('erro', (e as Error).message)
+        avisar("erro", (e as Error).message);
       } finally {
-        salvando.value = false
+        salvando.value = false;
       }
     }
 
-    watch(fichaId, carregar, { immediate: true })
+    watch(fichaId, carregar, { immediate: true });
 
     // Evita perder uma revisão em andamento ao fechar ou recarregar a página.
     function avisarAntesDeSair(evento: BeforeUnloadEvent) {
       if (conferencia.value.resolvidos > 0 && !finalizada.value) {
-        evento.preventDefault()
-        evento.returnValue = ''
+        evento.preventDefault();
+        evento.returnValue = "";
       }
     }
 
-    onMounted(() => window.addEventListener('beforeunload', avisarAntesDeSair))
+    onMounted(() => window.addEventListener("beforeunload", avisarAntesDeSair));
     onBeforeUnmount(() => {
-      window.removeEventListener('beforeunload', avisarAntesDeSair)
-      trocarArquivo(null)
-    })
+      window.removeEventListener("beforeunload", avisarAntesDeSair);
+      trocarArquivo(null);
+    });
 
     const dadosResumo = computed<DadosImunohematologicos>(() => {
-      const dados = ih.value
-      const fator = dados.fatorRh.valor === 'Positivo' ? '+' : dados.fatorRh.valor === 'Negativo' ? '-' : ''
-      const grupoDaPagina4 = dados.grupoSanguineo.valor ? `${dados.grupoSanguineo.valor}${fator}` : null
+      const dados = ficha.imunohematologias[0];
+      const fator =
+        dados.fatorRh.valor === "Positivo"
+          ? "+"
+          : dados.fatorRh.valor === "Negativo"
+          ? "-"
+          : "";
+      const grupoDaPagina4 = dados.grupoSanguineo.valor
+        ? `${dados.grupoSanguineo.valor}${fator}`
+        : null;
       return {
         racaCor: ficha.identificacao.racaCor.valor,
         aboRh: ficha.identificacao.aboRh.valor ?? grupoDaPagina4,
         fenotipo: dados.fenotipo,
         anticorpos: [
-          ...dados.anticorpos.flatMap(a => extrairAnticorpos(a.especificidade)),
-          ...ficha.pesquisas.flatMap(p => extrairAnticorpos(p.interpretacao.valor))
-        ]
-      }
-    })
+          ...ficha.imunohematologias.flatMap((p) =>
+            p.anticorpos.flatMap((a) => extrairAnticorpos(a.especificidade)),
+          ),
+          ...ficha.pesquisas.flatMap((p) =>
+            extrairAnticorpos(p.interpretacao.valor),
+          ),
+        ],
+      };
+    });
+
+    // Valor do campo no cadastro do paciente vinculado (só Identificação)
+    function valorDoBanco(campo: CampoRevisavel) {
+      if (!vinculo.value) return undefined;
+      const banco = identificacaoDoBanco(vinculo.value.paciente);
+      const k = (Object.keys(banco) as (keyof typeof banco)[]).find((k) => ficha.identificacao[k] === campo);
+      return (k && banco[k]) || undefined;
+    }
 
     function eventos(campo: CampoRevisavel) {
       return {
+        // Campo diferente do cadastro: só se edita na tabela do vínculo
+        inert: divergencias.value.some((d) => ficha.identificacao[d.campo] === campo) || undefined,
+        valorBanco: valorDoBanco(campo),
         onAtualizar: (valor: string) => editarCampo(campo, valor),
+        onDesfazerEdicao: () => desfazerEdicao(campo),
         onConfirmar: () => confirmarConferencia(campo),
         onDesfazerConferencia: () => desfazerConferencia(campo),
         onNaoConsta: () => marcarNaoConsta(campo),
         onDesfazerNaoConsta: () => desfazerNaoConsta(campo),
-        onFoco: (numero: number) => { pagina.value = numero }
-      }
+        onFoco: (numero: number) => {
+          pagina.value = numero;
+        },
+      };
     }
 
     function confirmar(item: Conferencia) {
-      confirmarConferencia(item)
+      confirmarConferencia(item);
     }
 
     function marcarEditado(item: Conferencia) {
-      item.estado = 'editado'
+      item.estado = "editado";
     }
 
-    function alterarFenotipo(antigeno: string, evento: Event) {
-      const valor = (evento.target as HTMLSelectElement).value
-      ih.value.fenotipo[antigeno] = valor ? (valor as Reacao) : null
-      marcarEditado(ih.value.fenotipoConferencia)
+    function alterarFenotipo(ih: ImunohematologiaRevisao, antigeno: string, evento: Event) {
+      const valor = (evento.target as HTMLSelectElement).value;
+      ih.fenotipo[antigeno] = valor ? (valor as Reacao) : null;
+      marcarEditado(ih.fenotipoConferencia);
+    }
+
+    // Card novo de exame (DiaCell, DiaPanel ou pesquisa da pág. 4), já aberto.
+    const novos = new WeakSet<object>();
+    function adicionarExame(documento: string) {
+      const vazia = criarFichaVazia();
+      const lista: object[] = documento === "Pesquisa imuno-hematológica" ? ficha.imunohematologias : ficha.pesquisas;
+      const novo = documento === "Pesquisa imuno-hematológica" ? vazia.imunohematologias[0] : vazia.pesquisas.find((p) => p.documento === documento);
+      if (!novo) return;
+      lista.push(novo);
+      novos.add(lista[lista.length - 1]);
     }
 
     function adicionarTransfusao() {
-      ficha.transfusoes.push(criarTransfusaoVazia())
-      marcarEditado(ficha.transfusoesConferencia)
+      ficha.transfusoes.push(criarTransfusaoVazia());
+      marcarEditado(ficha.transfusoesConferencia);
+    }
+
+    // Transfusões já no prontuário ficam no topo da tabela, só leitura até clicar em Editar.
+    // A linha da ficha com o mesmo nº de doação é a que edita (começa com os valores do banco).
+    const editandoTransfusoes = ref<string[]>([]);
+    const linhasTransfusao = computed(() => {
+      const doBanco = vinculo.value?.transfusoes ?? [];
+      const numeros = doBanco.map((t) => t.numeroDoacao);
+      return [
+        ...doBanco.map((t) => {
+          const linha = ficha.transfusoes.find((l) => l.numeroDoacao?.trim() === t.numeroDoacao);
+          const difere = linha ? diferencasDaTransfusao(linha, t) : [];
+          return { t, linha, difere, aberta: !!linha && editandoTransfusoes.value.includes(t.numeroDoacao) };
+        }),
+        ...ficha.transfusoes
+          .filter((l) => !numeros.includes(l.numeroDoacao?.trim() ?? ""))
+          .map((linha) => ({ t: null, linha, difere: [] as string[], aberta: true })),
+      ];
+    });
+
+    function editarTransfusao(t: TransfusaoApi) {
+      const linha = ficha.transfusoes.find((l) => l.numeroDoacao?.trim() === t.numeroDoacao);
+      if (linha) Object.assign(linha, transfusaoDoBanco(t));
+      else ficha.transfusoes.push(transfusaoDoBanco(t));
+      abrirTransfusoes([...editandoTransfusoes.value, t.numeroDoacao]);
+    }
+
+    function abrirTransfusoes(numeros: string[]) {
+      editandoTransfusoes.value = numeros;
+      const salvo = lerVinculo();
+      if (salvo) gravarVinculo({ ...salvo, transfusoes: numeros });
+    }
+
+    function manterTransfusao(t: TransfusaoApi, linha: TransfusaoRevisao) {
+      Object.assign(linha, transfusaoDoBanco(t));
+      abrirTransfusoes(editandoTransfusoes.value.filter((n) => n !== t.numeroDoacao));
+      marcarEditado(ficha.transfusoesConferencia);
     }
 
     function removerTransfusao(indice: number) {
-      ficha.transfusoes.splice(indice, 1)
-      marcarEditado(ficha.transfusoesConferencia)
+      ficha.transfusoes.splice(indice, 1);
+      marcarEditado(ficha.transfusoesConferencia);
     }
 
-    function adicionarAnticorpo() {
-      ih.value.anticorpos.push({ data: null, especificidade: null, classe: null })
-      marcarEditado(ih.value.anticorposConferencia)
+    function adicionarAnticorpo(ih: ImunohematologiaRevisao) {
+      ih.anticorpos.push({
+        data: null,
+        especificidade: null,
+        classe: null,
+      });
+      marcarEditado(ih.anticorposConferencia);
     }
 
-    function removerAnticorpo(indice: number) {
-      ih.value.anticorpos.splice(indice, 1)
-      marcarEditado(ih.value.anticorposConferencia)
+    function removerAnticorpo(ih: ImunohematologiaRevisao, indice: number) {
+      ih.anticorpos.splice(indice, 1);
+      marcarEditado(ih.anticorposConferencia);
     }
 
     // Executa uma ação no backend; sem ficha enviada pelo Upload não há onde gravar.
-    async function executar(acao: (id: string) => Promise<unknown>, sucesso: Mensagem) {
+    async function executar(
+      acao: (id: string) => Promise<unknown>,
+      sucesso: Mensagem,
+    ) {
       if (!fichaId.value) {
-        avisar('erro', 'Esta ficha não foi enviada pela tela de Upload, então ainda não existe no banco. ' +
-          'Envie o arquivo pelo Upload: ele passa pela IA e aparece na fila de revisão.')
-        return false
+        avisar(
+          "erro",
+          "Esta ficha não foi enviada pela tela de Upload, então ainda não existe no banco. " +
+            "Envie o arquivo pelo Upload: ele passa pela IA e aparece na fila de revisão.",
+        );
+        return false;
       }
-      salvando.value = true
+      salvando.value = true;
       try {
-        await acao(fichaId.value)
-        avisar(sucesso.tipo, sucesso.texto)
-        return true
+        await acao(fichaId.value);
+        avisar(sucesso.tipo, sucesso.texto);
+        return true;
       } catch (erro) {
-        avisar('erro', (erro as Error).message)
-        return false
+        avisar("erro", (erro as Error).message);
+        return false;
       } finally {
-        salvando.value = false
+        salvando.value = false;
       }
     }
 
     // Depois de tentar aprovar com algo faltando, os campos que bloqueiam ficam com borda vermelha.
-    const mostrarErros = ref(false)
+    const mostrarErros = ref(false);
 
     async function mostrarOndeFalta() {
-      mostrarErros.value = true
-      await nextTick()
-      document.querySelector('.revisao--erros .campo--erro, .revisao--erros .campo--incerto, .semelhante--erro')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      mostrarErros.value = true;
+      await nextTick();
+      document
+        .querySelector(
+          ".revisao--erros .campo--erro, .revisao--erros .campo--incerto, .semelhante--erro",
+        )
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
     // PAI, prova cruzada, TAD, autocontrole e DC-Screening sem resultado são gravados como NR (não realizado),
     // e não como vazio. A fenotipagem pode continuar vazia.
     function preencherTestesVazios(): number {
-      let preenchidos = 0
+      let preenchidos = 0;
       ficha.transfusoes
-        .filter(linha => Object.values(linha).some(v => v !== null && v !== ''))
-        .forEach(linha => {
-          if (!linha.testesPai) { linha.testesPai = 'NAO_REALIZADO'; preenchidos++ }
-          if (!linha.provaCruzada) { linha.provaCruzada = 'NAO_REALIZADO'; preenchidos++ }
-        })
-      // Só na pesquisa que já existe: ficha sem a página 4 não ganha uma pesquisa só com NR.
-      if (indicePesquisa.value === null) return preenchidos
-      const testes = [ih.value.pai, ih.value.tad, ih.value.autocontrole, ih.value.dcScreening]
-      testes.filter(campo => !campo.valor).forEach(campo => { editarCampo(campo, 'NAO_REALIZADO'); preenchidos++ })
-      return preenchidos
+        .filter((linha) =>
+          Object.values(linha).some((v) => v !== null && v !== ""),
+        )
+        .forEach((linha) => {
+          if (!linha.testesPai) {
+            linha.testesPai = "NAO_REALIZADO";
+            preenchidos++;
+          }
+          if (!linha.provaCruzada) {
+            linha.provaCruzada = "NAO_REALIZADO";
+            preenchidos++;
+          }
+        });
+      // Só nas pesquisas que já existem: ficha sem a página 4 não ganha uma pesquisa só com NR.
+      const testes = ficha.imunohematologias
+        .filter((ih) => ih.indice !== undefined)
+        .flatMap((ih) => [ih.pai, ih.tad, ih.autocontrole, ih.dcScreening]);
+      testes
+        .filter((campo) => !campo.valor)
+        .forEach((campo) => {
+          editarCampo(campo, "NAO_REALIZADO");
+          preenchidos++;
+        });
+      return preenchidos;
     }
 
     async function aprovar() {
-      if (!fichaId.value) return
-      if (divergencias.value.length) {
-        avisar('erro', 'Escolha o valor certo nos campos diferentes do cadastro (na Identificação) antes de aprovar.')
-        mostrarOndeFalta()
-        return
+      if (!fichaId.value) return;
+      if (pendentes.value) {
+        avisar(
+          "erro",
+          "Escolha o valor certo nos campos diferentes do cadastro (na Identificação) antes de aprovar.",
+        );
+        mostrarOndeFalta();
+        return;
       }
       if (falta.value || !conferencia.value.podeAprovar) {
-        avisar('erro', falta.value
-          ? 'Indique se a ficha é de um paciente já cadastrado antes de aprovar.'
-          : conferencia.value.bloqueios.join(' '))
-        mostrarOndeFalta()
-        return
+        avisar(
+          "erro",
+          falta.value
+            ? "Indique se a ficha é de um paciente já cadastrado antes de aprovar."
+            : conferencia.value.bloqueios.join(" "),
+        );
+        mostrarOndeFalta();
+        return;
       }
-      const preenchidos = preencherTestesVazios()
-      if (preenchidos > 0) avisar('info', `${preenchidos} teste(s) sem resultado gravado(s) como NR — não realizado.`)
-      salvando.value = true
+      // Doação já no prontuário que não foi aberta em "Editar": a linha da ficha não muda o banco
+      vinculo.value?.transfusoes.forEach((t) => {
+        const linha = ficha.transfusoes.find((l) => l.numeroDoacao?.trim() === t.numeroDoacao);
+        if (linha && !editandoTransfusoes.value.includes(t.numeroDoacao)) Object.assign(linha, transfusaoDoBanco(t));
+      });
+      const preenchidos = preencherTestesVazios();
+      if (preenchidos > 0)
+        avisar(
+          "info",
+          `${preenchidos} teste(s) sem resultado gravado(s) como NR — não realizado.`,
+        );
+      salvando.value = true;
       try {
         // O backend aprova o que está gravado nele: primeiro salva as correções pendentes.
-        const alteracoes = alteracoesPendentes()
+        const alteracoes = alteracoesPendentes();
         if (alteracoes.length > 0) {
-          await salvarAlteracoes(fichaId.value, alteracoes)
-          marcarComoSalvo(alteracoes)
+          await salvarAlteracoes(fichaId.value, alteracoes);
+          marcarComoSalvo(alteracoes);
         }
 
-        const resultado = await aprovarFicha(fichaId.value, pacienteEscolhido.value ?? null)
-        ficha.status = 'VALIDADA'
-        revisor.value = null
-        gravarVinculo(null)
+        const resultado = await aprovarFicha(
+          fichaId.value,
+          pacienteEscolhido.value ?? null,
+        );
+        ficha.status = "VALIDADA";
+        revisor.value = null;
+        gravarVinculo(null);
 
-        const g = resultado.gravacao
-        const paciente = g.pacienteCriado ? 'Paciente novo cadastrado' : 'Ficha ligada ao paciente já cadastrado'
-        fecharErros()
-        avisar('sucesso', `Ficha aprovada. ${paciente}; ${g.transfusoesCriadas} transfusão(ões) e ` +
-          `${g.pesquisasCriadas} pesquisa(s) gravadas no prontuário.`)
-        resultado.avisos.forEach(aviso => avisar('alerta', aviso))
+        const g = resultado.gravacao;
+        const paciente = g.pacienteCriado
+          ? "Paciente novo cadastrado"
+          : "Ficha ligada ao paciente já cadastrado";
+        fecharErros();
+        avisar(
+          "sucesso",
+          `Ficha aprovada. ${paciente}; ${g.transfusoesCriadas} transfusão(ões) e ` +
+            `${g.pesquisasCriadas} pesquisa(s) gravadas no prontuário.`,
+        );
+        resultado.avisos.forEach((aviso) => avisar("alerta", aviso));
 
-        roteador.push({ name: 'prontuarios', params: { pacienteId: g.pacienteId } })
+        roteador.push({
+          name: "prontuarios",
+          params: { pacienteId: g.pacienteId },
+        });
       } catch (e) {
-        avisar('erro', (e as Error).message)
+        avisar("erro", (e as Error).message);
       } finally {
-        salvando.value = false
+        salvando.value = false;
       }
     }
 
     // O que mudou desde a última vez que a ficha foi gravada no backend.
     function alteracoesPendentes(): AlteracaoApi[] {
-      if (!original.value) return []
+      if (!original.value) return [];
       return [
         ...alteracoesDaIdentificacao(original.value, ficha),
-        ...alteracoesDasTransfusoes(original.value.transfusoes, ficha.transfusoes),
-        ...alteracoesDaImunohematologia(original.value, ficha, indicePesquisa.value),
-        ...alteracoesDosKits(original.value, ficha, tiposNoBackend.value)
-      ]
+        ...alteracoesDasTransfusoes(
+          original.value.transfusoes,
+          ficha.transfusoes,
+        ),
+        ...alteracoesDaImunohematologia(original.value, ficha),
+        ...alteracoesDosKits(original.value, ficha, tiposNoBackend.value),
+      ];
     }
 
     // Depois de gravar: a "foto do antes" passa a ser a ficha como está agora.
     function marcarComoSalvo(alteracoes: AlteracaoApi[]) {
-      original.value = JSON.parse(JSON.stringify(ficha))
-      if (alteracoes.some(a => a.campo === 'pesquisas[0]')) indicePesquisa.value = 0
+      if (original.value) alteracoesDaImunohematologia(original.value, ficha, true); // numera as pesquisas novas
+      original.value = JSON.parse(JSON.stringify(ficha));
       // Kit criado agora: guarda o tipo na posição dele, para o próximo salvamento alterar em vez de criar outro.
       for (const alteracao of alteracoes) {
-        const posicao = alteracao.campo.match(/^kits\[(\d+)\]$/)
-        if (posicao) tiposNoBackend.value[Number(posicao[1])] = (alteracao.valor as { tipo: string }).tipo
+        const posicao = alteracao.campo.match(/^kits\[(\d+)\]$/);
+        if (posicao)
+          tiposNoBackend.value[Number(posicao[1])] = (
+            alteracao.valor as { tipo: string }
+          ).tipo;
       }
-      carregarSemelhantes()
+      carregarSemelhantes();
     }
 
     async function carregarSemelhantes() {
-      if (!fichaId.value) return
+      if (!fichaId.value) return;
       try {
-        semelhantes.value = await buscarSemelhantes(fichaId.value)
+        semelhantes.value = await buscarSemelhantes(fichaId.value);
       } catch {
-        semelhantes.value = []
+        semelhantes.value = [];
       }
-      if (!vinculo.value) pacienteEscolhido.value = undefined
+      if (!vinculo.value) pacienteEscolhido.value = undefined;
     }
 
     async function salvarRascunho() {
-      const alteracoes = alteracoesPendentes()
+      const alteracoes = alteracoesPendentes();
       if (alteracoes.length === 0) {
-        avisar('info', 'Nada foi alterado desde o último salvamento.')
-        return
+        avisar("info", "Nada foi alterado desde o último salvamento.");
+        return true;
       }
-      const ok = await executar(
-        id => salvarAlteracoes(id, alteracoes),
-        { tipo: 'sucesso', texto: `${alteracoes.length} campo(s) salvo(s). A ficha continua com você.` }
-      )
-      if (ok) marcarComoSalvo(alteracoes)
+      const ok = await executar((id) => salvarAlteracoes(id, alteracoes), {
+        tipo: "sucesso",
+        texto: `${alteracoes.length} campo(s) salvo(s). A ficha continua com você.`,
+      });
+      if (ok) marcarComoSalvo(alteracoes);
+      return ok;
     }
 
     function sinalizarPendencia() {
-      pendenciando.value = true
+      pendenciando.value = true;
     }
 
     async function confirmarPendencia(motivo: string) {
-      pendenciando.value = false
-      const ok = await executar(
-        id => sinalizarPendenciaFicha(id, motivo),
-        { tipo: 'alerta', texto: 'Ficha marcada com pendência e devolvida à fila.' }
-      )
+      pendenciando.value = false;
+      const ok = await executar((id) => sinalizarPendenciaFicha(id, motivo), {
+        tipo: "alerta",
+        texto: "Ficha marcada com pendência e devolvida à fila.",
+      });
       if (ok) {
-        ficha.status = 'COM_PENDENCIA'
-        revisor.value = null
-        const quem = usuarioLogado.value
+        ficha.status = "COM_PENDENCIA";
+        revisor.value = null;
+        const quem = usuarioLogado.value;
         pendencia.value = {
           motivo,
           sinalizadoPor: quem ? { id: quem.id, nome: quem.nome } : null,
-          sinalizadoEm: new Date().toISOString()
-        }
+          sinalizadoEm: new Date().toISOString(),
+        };
       }
     }
 
     function recusar() {
-      recusando.value = true
+      recusando.value = true;
     }
 
-    async function confirmarRecusa(escolha: { motivo: MotivoRecusa; observacao: string | null }) {
-      recusando.value = false
+    async function confirmarRecusa(escolha: {
+      motivo: MotivoRecusa;
+      observacao: string | null;
+    }) {
+      recusando.value = false;
       const ok = await executar(
-        id => recusarFicha(id, escolha.motivo, escolha.observacao),
-        { tipo: 'alerta', texto: 'Ficha recusada. Ela saiu da fila e não entra no prontuário.' }
-      )
+        (id) => recusarFicha(id, escolha.motivo, escolha.observacao),
+        {
+          tipo: "alerta",
+          texto: "Ficha recusada. Ela saiu da fila e não entra no prontuário.",
+        },
+      );
       if (ok) {
-        ficha.status = 'RECUSADA'
-        revisor.value = null
+        ficha.status = "RECUSADA";
+        revisor.value = null;
       }
     }
 
     return {
-      mostrarErros, mostrarOndeFalta,
-      pendencia, pendenciaVisivel, formatarDataHora,
-      ficha, ih, pagina, mensagem, arquivo, carregando, salvando, finalizada, conferencia, percentual,
-      fichaId, revisor, revisaoEhMinha, comecarRevisao, tomarRevisao, estaAutenticado,
-      titulo, subtitulo, statusFicha, dadosResumo, indiceSecoes, irParaSecao,
-      selecionarArquivo, eventos, confirmar, desfazerConferencia, marcarEditado, alterarFenotipo,
-      adicionarTransfusao, removerTransfusao,
-      adicionarAnticorpo, removerAnticorpo, aprovar, salvarRascunho, sinalizarPendencia, recusar, recusando, confirmarRecusa,
-      pendenciando, confirmarPendencia, assumindo, confirmarAssumir, semelhantes, pacienteEscolhido, falta, formatarData,
-      pesquisandoPaciente, vinculo, divergencias, vincularPaciente, escolherValor, desvincular, doacaoNoBanco, kitsNoBanco,
-      textoDoValor, traduzirAboRh, traduzirResultadoTeste,
+      mostrarErros,
+      mostrarOndeFalta,
+      pendencia,
+      pendenciaVisivel,
+      formatarDataHora,
+      ficha,
+      novos,
+      adicionarExame,
+      DOCUMENTOS_DA_FICHA,
+      pagina,
+      mensagem,
+      arquivo,
+      carregando,
+      salvando,
+      finalizada,
+      conferencia,
+      percentual,
+      fichaId,
+      revisor,
+      revisaoEhMinha,
+      comecarRevisao,
+      tomarRevisao,
+      estaAutenticado,
+      titulo,
+      subtitulo,
+      statusFicha,
+      dadosResumo,
+      indiceSecoes,
+      semLeitura,
+      doGrupo,
+      irParaSecao,
+      selecionarArquivo,
+      eventos,
+      confirmar,
+      desfazerConferencia,
+      marcarEditado,
+      alterarFenotipo,
+      adicionarTransfusao,
+      removerTransfusao,
+      adicionarAnticorpo,
+      removerAnticorpo,
+      aprovar,
+      salvarRascunho,
+      sinalizarPendencia,
+      recusar,
+      recusando,
+      confirmarRecusa,
+      pendenciando,
+      confirmarPendencia,
+      assumindo,
+      confirmarAssumir,
+      semelhantes,
+      pacienteEscolhido,
+      falta,
+      formatarData,
+      pesquisandoPaciente,
+      vinculo,
+      divergencias,
+      escolhas,
+      pdfOculto,
+      linhasTransfusao,
+      colunasTransfusao: ["Data do envio", "Hemocomp.", "Nº da doação", "GR.S/RhD", "Vol (ml)", "PAI",
+        "Prova cruzada", "Destino", "Instituição", "Responsável"],
+      editarTransfusao,
+      manterTransfusao,
+      lados,
+      opcoesDivergencia: { sexo: OPCOES_SEXO, racaCor: OPCOES_RACA, aboRh: OPCOES_ABO_RH } as Record<string, typeof OPCOES_SEXO>,
+      editarDivergencia,
+      pendentes,
+      divergenciaCritica,
+      vincularPaciente,
+      escolherValor,
+      escolherTodos,
+      desvincular,
+      kitsNoBanco,
+      textoDoValor,
+      traduzirAboRh,
+      traduzirResultadoTeste,
+      instituicoes,
+      escolherInstituicao,
       antigenos: ANTIGENOS_FICHA_FENOTIPAGEM,
       reacoes: REACOES,
-      colunasReacao: ['coombs', 'enzima', 'frio'] as const,
+      colunasReacao: ["coombs", "enzima", "frio"] as const,
       opcoesTeste: RESULTADOS_TESTE,
       opcoesProvaCruzada: RESULTADOS_PROVA_CRUZADA,
       classesAnticorpo: CLASSES_ANTICORPO,
       opcoesRacaCor: OPCOES_RACA,
       opcoesAboRh: OPCOES_ABO_RH,
-      opcoesGrupo: ['A', 'B', 'AB', 'O'].map(g => ({ valor: g, rotulo: g })),
-      opcoesPositivoNegativo: ['Positivo', 'Negativo'].map(v => ({ valor: v, rotulo: v })),
+      opcoesGrupo: ["A", "B", "AB", "O"].map((g) => ({ valor: g, rotulo: g })),
+      opcoesPositivoNegativo: ["Positivo", "Negativo"].map((v) => ({
+        valor: v,
+        rotulo: v,
+      })),
       opcoesSexo: OPCOES_SEXO,
       gruposRh: Object.values(ROTULO_ABO_RH) as string[],
       hemocomponentes,
-      rotulosCoincide: { nome: 'nome', dataNascimento: 'data de nascimento', nomeMae: 'nome da mãe' } as Record<string, string>
-    }
-  }
-})
-
+      rotulosCoincide: {
+        nome: "nome",
+        dataNascimento: "data de nascimento",
+        nomeMae: "nome da mãe",
+      } as Record<string, string>,
+    };
+  },
+});
 </script>
 
 <style scoped>
@@ -1065,7 +2080,7 @@ export default defineComponent({
 }
 
 .revisao--erros :deep(.campo--erro .campo__nota)::after {
-  content: ' • obrigatório para aprovar';
+  content: " • obrigatório para aprovar";
   color: #c62828;
 }
 
@@ -1110,12 +2125,25 @@ export default defineComponent({
   color: var(--cor-texto-suave);
 }
 
+/* Acompanha a rolagem da página */
 .progresso {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 14px;
   padding: 14px 20px;
+}
+
+.progresso .progresso__legenda {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.progresso__pdf {
+  margin-left: auto;
 }
 
 .progresso__icone {
@@ -1172,9 +2200,13 @@ export default defineComponent({
   align-items: start;
 }
 
+.revisao__colunas--sem-pdf {
+  grid-template-columns: 1fr;
+}
+
 .revisao__documento {
   position: sticky;
-  top: 16px;
+  top: 150px; /* abaixo da barra de progresso + legenda fixas */
 }
 
 .dados__cabecalho {
@@ -1306,7 +2338,7 @@ export default defineComponent({
 
 .nome-paciente {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
 }
 
@@ -1314,16 +2346,107 @@ export default defineComponent({
   flex: 1;
 }
 
-.divergencia {
+.vinculo {
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.vinculo__topo {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.vinculo__topo div {
+  flex: 1;
+}
+
+.vinculo__topo small {
+  display: block;
+  font-size: 12px;
+  color: var(--cor-texto-suave);
+}
+
+.vinculo__alerta {
+  display: flex;
+  gap: 10px;
+  margin: 0 16px 12px;
+  padding: 12px 14px;
+  border: 1px solid #f5c2c7;
+  border-radius: var(--raio);
+  background: #fdecee;
+  color: #b42318;
+}
+
+.vinculo__tabela {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--cor-fundo);
+}
+
+.vinculo__tabela th {
+  padding: 10px 16px;
+  font-size: 11px;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+
+.vinculo__tabela td {
+  padding: 6px 16px;
+  border-top: 1px solid var(--cor-borda);
+}
+
+.vinculo__tabela tbody td:first-child {
+  font-weight: 600;
+}
+
+.grade [inert] {
+  opacity: 0.6;
+}
+
+.vinculo__opcao > .campo-cidade {
+  flex: 1;
+}
+
+.vinculo__opcao input:not([type="radio"]),
+.vinculo__opcao select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  font: inherit;
+}
+
+.vinculo__opcao {
+  display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid #f0b429;
+  padding: 8px 10px;
+  border: 1px solid var(--cor-borda);
   border-radius: var(--raio);
   background: var(--cor-superficie);
+  cursor: pointer;
+}
+
+.vinculo__rodape {
+  padding: 10px 16px;
+  text-align: right;
+  color: var(--cor-texto-suave);
+}
+
+.vinculo__rodape span {
+  float: left;
+  line-height: 32px;
+}
+
+.vinculo__rodape .botao {
+  margin-left: 8px;
 }
 
 .no-banco {
@@ -1333,6 +2456,13 @@ export default defineComponent({
 
 .no-banco summary {
   cursor: pointer;
+  font-weight: 600;
+  color: var(--cor-texto-suave);
+}
+
+.tabela .grupo td {
+  padding-top: 14px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--cor-texto-suave);
 }
@@ -1432,6 +2562,13 @@ export default defineComponent({
   font-weight: 400;
   color: var(--cor-texto);
   background: var(--cor-superficie);
+}
+
+.adicionar-exame {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .icone-botao {
