@@ -272,6 +272,8 @@ function ehConferencia(valor: unknown): valor is Conferencia {
   return typeof valor === 'object' && valor !== null && 'estado' in valor && 'rotulo' in valor
 }
 
+export const doGrupo = (grupo: object): Conferencia[] => Object.values(grupo).filter(ehConferencia)
+
 // Todos os itens conferíveis da ficha, na ordem do documento.
 export function listarConferencias(ficha: FichaEmRevisao): Conferencia[] {
   const doGrupo = (grupo: object) => Object.values(grupo).filter(ehConferencia)
