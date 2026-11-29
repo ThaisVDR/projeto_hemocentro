@@ -108,6 +108,7 @@ export function fichaDaExtracao(detalhe: FichaDetalheApi): FichaEmRevisao {
       testesPai: t.testesPai,
       provaCruzada: t.provaCruzada,
       destino: [t.cidadeDestino, t.ufDestino].filter(Boolean).join(' / ') || null,
+      instituicaoDestino: t.instituicaoDestino ?? null,
       responsavelLiberacao: t.responsavelLiberacao
     }))
     ficha.transfusoesConferencia.estado = 'sugerido'
@@ -205,6 +206,7 @@ function transfusaoParaApi(t: TransfusaoRevisao) {
     provaCruzada: t.provaCruzada || null,
     cidadeDestino: cidade || null,
     ufDestino: uf || null,
+    instituicaoDestino: t.instituicaoDestino || null,
     responsavelLiberacao: t.responsavelLiberacao || null
   }
 }
@@ -400,6 +402,7 @@ export function fichaParaEnvio(ficha: FichaEmRevisao) {
           provaCruzada: t.provaCruzada,
           cidadeDestino: cidadeDestino || null,
           ufDestino: ufDestino || null,
+          instituicaoDestino: t.instituicaoDestino,
           responsavelLiberacao: t.responsavelLiberacao
         }
       }),

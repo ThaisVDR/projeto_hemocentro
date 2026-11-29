@@ -48,6 +48,7 @@ export interface TransfusaoRevisao {
   testesPai: string | null
   provaCruzada: string | null
   destino: string | null
+  instituicaoDestino: string | null
   responsavelLiberacao: string | null
 }
 
@@ -179,6 +180,7 @@ export function criarTransfusaoVazia(): TransfusaoRevisao {
     testesPai: null,
     provaCruzada: null,
     destino: null,
+    instituicaoDestino: null,
     responsavelLiberacao: null
   }
 }

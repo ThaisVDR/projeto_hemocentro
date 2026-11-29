@@ -34,6 +34,7 @@
         <CampoFicha rotulo="Testes PAI" :valor="traduzirResultadoTeste(t.testesPai)" />
         <CampoFicha rotulo="Prova cruzada" :valor="traduzirResultadoTeste(t.provaCruzada)" />
         <CampoFicha rotulo="Destino" :valor="t.destino" />
+        <CampoFicha rotulo="Instituição" :valor="t.instituicaoDestino ?? null" />
         <CampoFicha rotulo="Responsável pela liberação" :valor="t.responsavelLiberacao" />
       </dl>
     </article>

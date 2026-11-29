@@ -91,6 +91,7 @@ export interface FichaExtraidaApi {
     provaCruzada: string | null
     cidadeDestino: string | null
     ufDestino: string | null
+    instituicaoDestino?: string | null
     responsavelLiberacao: string | null
   }[]
   pesquisas: {
@@ -321,6 +322,11 @@ export function buscarColaboradores(busca: string): Promise<ColaboradorApi[]> {
 
 export function cadastrarColaborador(nome: string): Promise<ColaboradorApi> {
   return enviarJson<ColaboradorApi>('/colaboradores', 'POST', { nome: nome.trim() })
+}
+
+/** Instituições ativas, para o select da ficha transfusional. */
+export function listarInstituicoes(): Promise<ColaboradorApi[]> {
+  return requisitar<ColaboradorApi[]>('/instituicoes')
 }
 
 // ---------- Cadastros auxiliares ----------
