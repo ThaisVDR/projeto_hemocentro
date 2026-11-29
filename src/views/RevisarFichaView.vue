@@ -176,9 +176,6 @@
               v-bind="eventos(ficha.identificacao.aboRh)"
             />
             <CampoRevisao
-              :class="{
-                'campo--erro': !ficha.identificacao.dataNascimento.valor,
-              }"
               :campo="ficha.identificacao.dataNascimento"
               tipo="date"
               v-bind="eventos(ficha.identificacao.dataNascimento)"

@@ -304,7 +304,6 @@ export function resumirConferencia(ficha: FichaEmRevisao): ResumoConferencia {
 
   const bloqueios: string[] = []
   if (!ficha.identificacao.nome.valor) bloqueios.push('Nome do receptor é obrigatório.')
-  if (!ficha.identificacao.dataNascimento.valor) bloqueios.push('Data de nascimento é obrigatória.')
   incertos.forEach(i => bloqueios.push(`${i.rotulo}: leitura incerta a confirmar.`))
 
   return {
