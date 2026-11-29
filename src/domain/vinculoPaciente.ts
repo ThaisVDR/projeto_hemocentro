@@ -1,6 +1,6 @@
-import { FichaCompletaApi } from '@/services/api'
+import { FichaCompletaApi, TransfusaoApi } from '@/services/api'
 import { formatarData } from '@/utils/formatacao'
-import { IdentificacaoRevisao } from './revisao'
+import { IdentificacaoRevisao, TransfusaoRevisao } from './revisao'
 import { normalizarAboRh, normalizarRaca, traduzirAboRh, traduzirRaca, traduzirSexo } from './traducao'
 
 // Ligar a ficha em revisão a um paciente que já está no banco (botão "Pesquisar paciente").
@@ -56,4 +56,39 @@ export function textoDoValor(campo: CampoIdentificacao, valor: string): string {
   if (campo === 'racaCor') return traduzirRaca(valor)
   if (campo === 'aboRh') return traduzirAboRh(valor)
   return valor
+}
+
+// ── Transfusões já gravadas no prontuário do paciente vinculado ──
+
+const ROTULOS_TRANSFUSAO: Partial<Record<keyof TransfusaoRevisao, string>> = {
+  dataEnvio: 'data', tipoHemocomponente: 'hemocomponente', grsRhd: 'GR.S/RhD', volMl: 'volume',
+  testesPai: 'PAI', provaCruzada: 'prova cruzada', destino: 'destino', instituicaoDestino: 'instituição',
+  responsavelLiberacao: 'responsável'
+}
+
+/** Transfusão do banco no formato da linha da tela de revisão. */
+export function transfusaoDoBanco(t: TransfusaoApi): TransfusaoRevisao {
+  return {
+    dataEnvio: t.dataEnvio.slice(0, 10),
+    tipoHemocomponente: t.tipoHemocomponente,
+    numeroDoacao: t.numeroDoacao,
+    grsRhd: traduzirAboRh(t.grsRhd),
+    volMl: String(t.volMl),
+    testesPai: t.testesPai,
+    provaCruzada: t.provaCruzada,
+    destino: t.destino,
+    instituicaoDestino: t.instituicaoDestino ?? null,
+    responsavelLiberacao: t.responsavelLiberacao
+  }
+}
+
+/** Campos em que a linha da ficha difere da transfusão gravada. Vazio na ficha não conta: não apaga o banco. */
+export function diferencasDaTransfusao(linha: TransfusaoRevisao, t: TransfusaoApi): string[] {
+  const banco = transfusaoDoBanco(t)
+  // "Cuiabá" e "Cuiabá / MT" são o mesmo destino
+  const texto = (k: keyof TransfusaoRevisao, v: string | null) =>
+    comparavel((k === 'destino' ? v?.split('/')[0] : v) ?? '')
+  return (Object.keys(ROTULOS_TRANSFUSAO) as (keyof TransfusaoRevisao)[])
+    .filter(k => linha[k] && texto(k, linha[k]) !== texto(k, banco[k]))
+    .map(k => ROTULOS_TRANSFUSAO[k] as string)
 }
