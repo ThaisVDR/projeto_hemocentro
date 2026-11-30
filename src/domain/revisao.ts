@@ -66,8 +66,14 @@ export interface PesquisaBioRadRevisao {
   documento: string
   pagina: number
   data: CampoRevisavel
-  grupoAntigenos: CampoRevisavel
+  // "Grupo sanguíneo + antígenos" da folha
+  gs: CampoRevisavel
+  rh: CampoRevisavel
+  tad: CampoRevisavel
+  pai: CampoRevisavel
   interpretacao: CampoRevisavel
+  tecnica: CampoRevisavel // "Técnica utilizada" (DiaPanel)
+  observacao: CampoRevisavel // "Observação" (DiaCell)
   loteKit: CampoRevisavel // (papel)
   reacoes: ReacaoCelula[]
   reacoesConferencia: Conferencia
@@ -205,7 +211,12 @@ function pesquisaBioRadVazia(documento: string, pagina: number, celulas: string[
     documento,
     pagina,
     data: campoVazio('Data', pagina),
-    grupoAntigenos: campoVazio('Grupo sanguíneo + antígenos', pagina),
+    gs: campoVazio('Grupo sanguíneo', pagina),
+    rh: campoVazio('Fator Rh', pagina),
+    tad: campoVazio('TAD', pagina),
+    pai: campoVazio('PAI', pagina),
+    tecnica: campoVazio('Técnica utilizada', pagina),
+    observacao: campoVazio('Observação', pagina),
     interpretacao: campoVazio('Interpretação', pagina),
     loteKit: campoVazio('Lote do kit', pagina),
     reacoes: reacoesVazias(celulas),
@@ -316,12 +327,19 @@ export function resumirConferencia(ficha: FichaEmRevisao): ResumoConferencia {
   }
 }
 
-// Resultados possíveis dos testes (PAI, TAD, autocontrole, prova cruzada…), iguais ao enum do backend.
-export type ResultadoTeste = 'POSITIVO' | 'NEGATIVO' | 'NAO_REALIZADO'
+// Resultados possíveis dos testes (PAI, TAD, autocontrole, DC Screening), iguais ao enum ResultadoTeste do backend.
+// A prova cruzada tem a lista dela (RESULTADOS_PROVA_CRUZADA), sem escala.
+export type ResultadoTeste =
+  | 'NEGATIVO' | 'POSITIVO_W' | 'POSITIVO_1' | 'POSITIVO_2' | 'POSITIVO_3' | 'POSITIVO_4' | 'POSITIVO' | 'NAO_REALIZADO'
 
 export const RESULTADOS_TESTE: { valor: ResultadoTeste; rotulo: string }[] = [
-  { valor: 'POSITIVO', rotulo: 'Positivo' },
-  { valor: 'NEGATIVO', rotulo: 'Negativo' },
+  { valor: 'NEGATIVO', rotulo: 'Negativo (0)' },
+  { valor: 'POSITIVO_W', rotulo: 'W — positivo fraco' },
+  { valor: 'POSITIVO_1', rotulo: '1+' },
+  { valor: 'POSITIVO_2', rotulo: '2+' },
+  { valor: 'POSITIVO_3', rotulo: '3+' },
+  { valor: 'POSITIVO_4', rotulo: '4+' },
+  { valor: 'POSITIVO', rotulo: 'Positivo (sem grau)' },
   { valor: 'NAO_REALIZADO', rotulo: 'NR — não realizado' }
 ]
 
@@ -346,8 +364,14 @@ export function lerResultadoTeste(texto?: string | null): ResultadoTeste | null 
   ) {
     return 'NAO_REALIZADO'
   }
+  // Escala, como no backend: "w" = fraco, "3+" ou "POSITIVO_3" = 3+; número sem "+" só depois de "positivo"
+  const compacto = normalizado.replace(/[\s_()]/g, '')
+  const grau = compacto.replace(/^POS(ITIVO)?/, '')
+  const escala = /^([1-4])\+?$/.exec(grau)
+  if (escala && (grau !== compacto || grau.endsWith('+'))) return `POSITIVO_${escala[1]}` as ResultadoTeste
+  if (/^(W|WEAK|FRACO)$/.test(grau)) return 'POSITIVO_W'
   if (normalizado.startsWith('POS') || normalizado === '+') return 'POSITIVO'
-  if (normalizado.startsWith('NEG') || normalizado === '-') return 'NEGATIVO'
+  if (normalizado.startsWith('NEG') || normalizado === '-' || normalizado === '0') return 'NEGATIVO'
   return null
 }
 

@@ -30,6 +30,11 @@ export const ROTULO_ABO_RH = {
 export const ROTULO_RESULTADO_TESTE = {
   NAO_REALIZADO: 'Não realizado',
   POSITIVO: 'Positivo',
+  POSITIVO_W: 'Positivo W (fraco)',
+  POSITIVO_1: 'Positivo 1+',
+  POSITIVO_2: 'Positivo 2+',
+  POSITIVO_3: 'Positivo 3+',
+  POSITIVO_4: 'Positivo 4+',
   NEGATIVO: 'Negativo',
   COMPATIVEL: 'Compatível',
   INCOMPATIVEL: 'Incompatível',
