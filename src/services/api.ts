@@ -108,6 +108,7 @@ export interface FichaExtraidaApi {
     observacao: string | null
     amostra: string | null
     metodologia: string | null
+    solicitante: string | null
     responsavel: string | null
     fenotipagem: { antigeno: string; resultado: string }[]
      // Um por linha, com data e classe. Fichas antigas podem vir sem a lista: aí vale o texto da especificidade.
@@ -119,6 +120,13 @@ export interface FichaExtraidaApi {
 export interface KitExtraidoApi {
   tipo: 'DIACELL' | 'DIAPANEL' | null
   dataPesquisa: string | null
+  gs: string | null
+  rh: string | null
+  tad: string | null
+  pai: string | null
+  lote: string | null
+  tecnica: string | null
+  observacao: string | null
   interpretacao: string | null
   autocontroleLissCoombs: string | null
   autocontroleEnzima: string | null
@@ -179,6 +187,12 @@ export interface PacienteSemelhanteApi {
   coincide: string[]
 }
 
+/** Quais desses nºs de doação já têm transfusão gravada no banco. */
+export function doacoesExistentes(numeros: string[]): Promise<string[]> {
+  if (!numeros.length) return Promise.resolve([])
+  return requisitar<string[]>(`/fichas/doacoes?numeros=${encodeURIComponent(numeros.join(','))}`)
+}
+
 export function buscarSemelhantes(id: string): Promise<PacienteSemelhanteApi[]> {
   return requisitar<PacienteSemelhanteApi[]>(`/fichas/${encodeURIComponent(id)}/semelhantes`)
 }
@@ -219,6 +233,36 @@ export interface AprovacaoApi {
     kitsCriados: number
   }
   avisos: string[]
+}
+
+export interface AlteracaoCadastroApi {
+  campo: string
+  anterior: string | null
+  posterior: string | null
+}
+
+/** O que o aprovar gravaria (nada é gravado): mostrado no resumo antes de confirmar. */
+export interface PreviaAprovacaoApi {
+  resumo: {
+    pacienteCriado: boolean
+    transfusoesCriadas: number
+    transfusoesIgnoradas: number
+    pesquisasCriadas: number
+    pesquisasIgnoradas: number
+    kitsCriados: number
+    kitsIgnorados: number
+  }
+  avisos: string[]
+  pacienteAlterado: AlteracaoCadastroApi[]
+  /** campo = "<nº da doação>.<campo>" */
+  transfusoesAlteradas: AlteracaoCadastroApi[]
+  /** campo = "<registro>.<campo>", ex.: "DiaCell 2025-12-10.lote" */
+  examesAlterados: AlteracaoCadastroApi[]
+}
+
+export function previaAprovacao(id: string, pacienteId: string | null = null): Promise<PreviaAprovacaoApi> {
+  const corpo = pacienteId ? { pacienteId } : {}
+  return enviarJson<PreviaAprovacaoApi>(`/fichas/${encodeURIComponent(id)}/aprovar/previa`, 'POST', corpo)
 }
 
 export function aprovarFicha(id: string, pacienteId: string | null = null): Promise<AprovacaoApi> {
@@ -489,6 +533,7 @@ export interface PesquisaImunoApi {
   observacao: string | null
   amostra: string | null
   metodologia: string | null
+  solicitante: string | null
   fenotipagem: { antigeno: string; resultado: string }[]
   anticorpos?: AnticorpoApi[]
   responsavel: string | null
@@ -516,6 +561,7 @@ export interface KitIdApi {
   interpretacao: string | null
   tecnica: string | null
   observacao: string | null
+  lote: string | null
   resultados: ResultadoCelulaApi[]
   origem: OrigemApi
 }
@@ -537,8 +583,8 @@ export interface FichaCompletaApi {
     sexo: string | null
     raca: string | null
     aboRh: string | null
-    dataNascimento: string
-    idade: number
+    dataNascimento: string | null
+    idade: number | null
     prontuario: number | null
     cpf: string | null
     cartaoSus: string | null
@@ -723,21 +769,28 @@ export function buscarEventoAuditoria(id: number): Promise<EventoAuditoriaDetalh
   return requisitar<EventoAuditoriaDetalheApi>(`/auditoria/eventos/${id}`)
 }
 
-export async function exportarTrilhaAuditoria(filtros: FiltrosAuditoria): Promise<{ blob: Blob; nome: string }> {
-  const resposta = await chamar(`/auditoria/eventos/exportar?${parametrosAuditoria(filtros).toString()}`)
+export function exportarTrilhaAuditoria(filtros: FiltrosAuditoria): Promise<{ blob: Blob; nome: string }> {
+  return exportar(`/auditoria/eventos/exportar?${parametrosAuditoria(filtros).toString()}`, 'trilha-auditoria.xlsx')
+}
+
+/** Todos os prontuários em .xlsx (abas Pacientes, Transfusões e Pesquisas). */
+export const exportarProntuarios = () => exportar('/pacientes/exportar', 'prontuarios.xlsx')
+
+async function exportar(caminho: string, nomePadrao: string): Promise<{ blob: Blob; nome: string }> {
+  const resposta = await chamar(caminho)
 
   if (!resposta.ok) {
     const corpo = await resposta.json().catch(() => null)
-    const bruta = corpo?.message ?? corpo?.erro ?? `Erro ${resposta.status} ao exportar a trilha.`
+    const bruta = corpo?.message ?? corpo?.erro ?? `Erro ${resposta.status} ao exportar.`
     const mensagem: string = Array.isArray(bruta) ? bruta.join(' ') : String(bruta)
     if (ehErroTecnico(mensagem)) {
-      console.error(`[API] exportar trilha → ${resposta.status}:`, mensagem)
+      console.error(`[API] exportar ${caminho} → ${resposta.status}:`, mensagem)
       throw new ErroApi(MENSAGEM_ERRO_GENERICA, resposta.status, mensagem)
     }
     throw new ErroApi(mensagem, resposta.status)
   }
 
-  const nome = resposta.headers.get('Content-Disposition')?.match(/filename="?([^";]+)"?/)?.[1] ?? 'trilha-auditoria.xlsx'
+  const nome = resposta.headers.get('Content-Disposition')?.match(/filename="?([^";]+)"?/)?.[1] ?? nomePadrao
   return { blob: await resposta.blob(), nome }
 }
 

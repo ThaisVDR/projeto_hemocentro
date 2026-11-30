@@ -5,7 +5,10 @@
       subtitulo="Consulta consolidada da ficha atualizada, com base exclusiva nos registros validados."
     >
       <span class="selo selo--neutro somente-leitura">Somente leitura</span>
-      <router-link :to="{ name: 'prontuarios', params: { pacienteId } }" class="botao">
+      <button v-if="ficha" type="button" class="botao nao-imprimir" @click="exportarPdf">
+        <Printer :size="16" /> Exportar PDF
+      </button>
+      <router-link :to="{ name: 'prontuarios', params: { pacienteId } }" class="botao nao-imprimir">
         <ArrowLeft :size="16" /> Voltar ao prontuário
       </router-link>
     </PageHeader>
@@ -39,6 +42,7 @@
 
         <dl class="ficha-grade">
           <CampoFicha rotulo="Sexo" :valor="paciente.sexo ? traduzirSexo(paciente.sexo) : null" />
+          <CampoFicha rotulo="Raça / cor" :valor="paciente.raca ? traduzirRaca(paciente.raca) : null" />
           <CampoFicha rotulo="Pai" :valor="paciente.nomePai" />
           <CampoFicha rotulo="Apelido / Nome social" :valor="paciente.nomeSocial" />
           <CampoFicha rotulo="Cartão SUS" :valor="paciente.cartaoSus" />
@@ -166,7 +170,7 @@
 <script lang="ts">
 import { computed, defineComponent, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, CheckCircle, FileText } from '@lucide/vue'
+import { ArrowLeft, CheckCircle, FileText, Printer } from '@lucide/vue'
 import PageHeader from '@/components/PageHeader.vue'
 import CampoFicha from '@/components/ficha-completa/CampoFicha.vue'
 import SecaoTransfusoes from '@/components/ficha-completa/SecaoTransfusoes.vue'
@@ -179,7 +183,7 @@ import {
   HistoricoItemApi,
   urlArquivoDocumento
 } from '@/services/api'
-import { traduzirSexo } from '@/domain/traducao'
+import { traduzirRaca, traduzirSexo } from '@/domain/traducao'
 import { formatarData, formatarDataHora, iniciais } from '@/utils/formatacao'
 
 export default defineComponent({
@@ -192,7 +196,8 @@ export default defineComponent({
     SecaoPesquisas,
     ArrowLeft,
     CheckCircle,
-    FileText
+    FileText,
+    Printer
   },
   setup() {
     const rota = useRoute()
@@ -237,7 +242,7 @@ export default defineComponent({
     const resumo = computed(() => {
       const partes: string[] = []
       if (paciente.value.prontuario) partes.push(`Prontuário ${paciente.value.prontuario}`)
-      partes.push(`${paciente.value.idade} anos`)
+      if (paciente.value.idade !== null) partes.push(`${paciente.value.idade} anos`)
       const fichas = ficha.value?.documentos.length ?? 0
       partes.push(`${fichas} ficha(s) validada(s)`)
       partes.push(`${totalPaginas.value} página(s) de origem`)
@@ -283,7 +288,16 @@ export default defineComponent({
       return unicos.length > 0 ? unicos.join(', ') : null
     })
 
+    // "Salvar como PDF" da impressão do navegador; o título vira o nome do arquivo.
+    function exportarPdf() {
+      const titulo = document.title
+      document.title = `Prontuário - ${paciente.value.nome}`
+      window.print()
+      document.title = titulo
+    }
+
     return {
+      exportarPdf,
       pacienteId,
       ficha,
       carregando,
@@ -295,6 +309,7 @@ export default defineComponent({
       semEvidenciaClinica,
       fichasDeOrigem,
       responsaveis,
+      traduzirRaca,
       traduzirSexo,
       formatarData,
       formatarDataHora,

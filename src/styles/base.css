@@ -273,3 +273,10 @@ h3 {
 .filtro-cartao--ativo strong {
   color: var(--cor-primaria);
 }
+/* Impressão / Exportar PDF: só o conteúdo da página. */
+@media print {
+  .menu, .topo, .layout__rodape, .avisos, .nao-imprimir { display: none !important; }
+  .layout__conteudo { padding: 0; }
+  .cartao { break-inside: avoid; box-shadow: none; }
+  body { background: #fff; }
+}
