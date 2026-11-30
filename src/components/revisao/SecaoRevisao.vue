@@ -1,9 +1,8 @@
 <template>
   <section
     class="secao"
-    :class="{ 'secao--recolhida': fechada }"
+    :class="{ 'secao--recolhida': fechada, 'secao--editando': editando }"
     :id="numero ? `secao-${numero}` : undefined"
-    @focusin="copia = copia || JSON.stringify(dados)"
   >
     <header class="secao__cabecalho" :class="{ 'secao__cabecalho--clicavel': previa }" @click="vendo = previa && !vendo">
       <div class="secao__titulo">
@@ -24,6 +23,9 @@
     <fieldset v-if="!fechada" class="secao__conteudo" :class="{ 'secao__previa': previa }" :disabled="previa">
       <slot />
     </fieldset>
+    <ul v-if="pendentes.length && editando" class="secao__pendencias" role="alert">
+      <li v-for="p in pendentes" :key="p">{{ p }}</li>
+    </ul>
     <footer v-if="!fechada && !previa && editavel" class="secao__rodape">
       <button type="button" class="botao" :disabled="salvando" @click="cancelando = true">Cancelar</button>
       <button type="button" class="botao botao--primario" :disabled="salvando" @click="gravar">Salvar</button>
@@ -31,7 +33,9 @@
     <DialogoConfirmacao
       v-if="cancelando"
       :titulo="`Cancelar ${titulo}?`"
-      :texto="`Todas as informações preenchidas na seção ${titulo} serão perdidas.`"
+      :texto="vazio
+        ? `Todos os campos da seção ${titulo} ficam vazios e nada dela será gravado no banco. As outras seções não mudam.`
+        : `As alterações feitas nesta seção desde o último salvamento serão descartadas.`"
       rotulo-confirmar="Descartar"
       @confirmar="descartar"
       @fechar="cancelando = false"
@@ -56,27 +60,68 @@ export default defineComponent({
     recolhida: { type: Boolean, default: false }, // nada lido do documento: só o cabeçalho, até clicar no +
     editavel: { type: Boolean, default: false }, // mostra Salvar/Cancelar
     dados: { type: Array as PropType<object[]>, default: () => [] }, // o que o Cancelar devolve ao estado anterior
-    salvar: { type: Function as PropType<() => Promise<boolean>>, default: async () => true }
+    salvar: { type: Function as PropType<() => Promise<boolean>>, default: async () => true },
+    // O que impede salvar/fechar a seção (obrigatório vazio, colaborador ou cidade fora do cadastro)
+    pendencias: { type: Function as PropType<() => string[] | Promise<string[]>>, default: () => [] },
+    // A seção em branco (mesma ordem de "dados"): com ela, Descartar esvazia a seção em vez de voltar ao salvo
+    vazio: { type: Function as PropType<() => object[]>, default: undefined }
   },
-  data: () => ({ aberta: false, previa: false, vendo: false, salvou: false, salvando: false, cancelando: false, copia: null as string | null }),
+  // editando = aberta com Salvar/Cancelar; a tela trava o Aprovar enquanto alguma estiver assim
+  emits: ['editando'],
+  data: () => ({ aberta: false, previa: false, vendo: false, salvou: false, salvando: false, cancelando: false, copia: null as string | null, pendentes: [] as string[] }),
   computed: {
     // salva: só o cabeçalho; clicar nele mostra/esconde a prévia
-    fechada(): boolean { return (this.recolhida && !this.aberta) || (this.previa && !this.vendo) }
+    fechada(): boolean { return (this.recolhida && !this.aberta) || (this.previa && !this.vendo) },
+    editando(): boolean { return this.editavel && !this.fechada && !this.previa }
   },
+  watch: {
+    editando: { handler(valor: boolean) { this.$emit('editando', valor) }, immediate: true },
+    // Ficha carregada de novo (objetos trocados): a cópia do Cancelar passa a ser o que veio do backend
+    dados(novos: object[], antigos: object[] | undefined) {
+      if (!antigos || novos.some((d, i) => d !== antigos[i])) this.fotografar()
+    }
+  },
+  mounted() { this.fotografar() },
+  beforeUnmount() { this.$emit('editando', false) },
   methods: {
     async gravar() {
       this.salvando = true
-      if (await this.salvar()) Object.assign(this, { previa: true, vendo: false, salvou: true, copia: null })
+      try {
+        this.pendentes = await this.pendencias()
+      } catch {
+        this.pendentes = ['Não foi possível conferir colaboradores e cidades agora. Tente salvar de novo.']
+      }
+      if (this.pendentes.length) {
+        this.salvando = false
+        return
+      }
+      if (await this.salvar()) {
+        Object.assign(this, { previa: true, vendo: false, salvou: true })
+        this.fotografar()
+      }
       this.salvando = false
     },
-    // Volta cada objeto/lista de "dados" à cópia tirada no primeiro foco depois de abrir, salvar ou cancelar.
-    descartar() {
-      if (this.copia) {
-        const antes = JSON.parse(this.copia) as object[]
-        this.dados.forEach((alvo, i) =>
-          Array.isArray(alvo) ? alvo.splice(0, alvo.length, ...(antes[i] as unknown[])) : Object.assign(alvo, antes[i]))
+    // Cópia do que está salvo (ou do que veio da leitura): é para onde o Cancelar volta.
+    fotografar() {
+      this.copia = JSON.stringify(this.dados)
+    },
+    // Com "vazio", esvazia a seção e grava já: o descartado sai do rascunho e não entra no banco ao aprovar.
+    // Sem ele, volta cada objeto/lista de "dados" à última cópia. Só esta seção muda.
+    async descartar() {
+      const fonte = this.vazio ? this.vazio() : this.copia ? (JSON.parse(this.copia) as object[]) : null
+      fonte?.forEach((novo, i) => {
+        const alvo = this.dados[i]
+        // Object.assign mantém o que o vazio não tem (ex.: "indice", a posição da pesquisa no backend)
+        if (Array.isArray(alvo)) alvo.splice(0, alvo.length, ...(novo as unknown[]))
+        else Object.assign(alvo, novo)
+      })
+      if (this.vazio) {
+        Object.assign(this, { aberta: false, vendo: false, previa: false, salvou: false, pendentes: [] })
+        if (await this.salvar()) this.fotografar()
+        return
       }
-      Object.assign(this, { copia: null, aberta: false, vendo: false, previa: this.salvou })
+      // Fecha a seção: com dados, fica só o cabeçalho (lápis para editar); sem leitura, volta ao +
+      Object.assign(this, { aberta: false, vendo: false, previa: this.salvou || !this.recolhida, pendentes: [] })
     }
   }
 })
@@ -189,6 +234,16 @@ p {
   background: transparent;
   color: var(--cor-texto);
   opacity: 1;
+}
+
+.secao__pendencias {
+  margin: 0;
+  padding: 10px 12px 10px 28px;
+  border: 1px solid #c62828;
+  border-radius: var(--raio);
+  background: #fbebeb;
+  color: #8e1b1b;
+  font-size: 13px;
 }
 
 .secao__rodape {
