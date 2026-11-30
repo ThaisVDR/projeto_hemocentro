@@ -4,6 +4,9 @@
       titulo="Consulta de prontuário"
       subtitulo="Consulte informações conferidas, histórico e documentos de origem."
     >
+      <button v-if="!pacienteId" type="button" class="botao" :disabled="exportando" @click="exportarExcel">
+        <Download :size="16" /> {{ exportando ? 'Exportando…' : 'Exportar Excel' }}
+      </button>
       <router-link v-if="pacienteId" :to="{ name: 'prontuarios' }" class="botao">
         <ArrowLeft :size="16" /> Voltar à busca
       </router-link>
@@ -100,8 +103,9 @@ import { traduzirAboRh, traduzirRaca } from '@/domain/traducao'
 import PageHeader from '@/components/PageHeader.vue'
 import { computed, defineComponent, ref, watch } from 'vue'
 import CampoData from '@/components/CampoData.vue'
-import { buscarPaciente, buscarPacientes, PacienteDetalheApi, PacienteResumoApi } from '@/services/api'
-import { ChevronRight, ArrowLeft,FileText  } from '@lucide/vue'
+import { buscarPaciente, buscarPacientes, exportarProntuarios, PacienteDetalheApi, PacienteResumoApi } from '@/services/api'
+import { avisar } from '@/composables/useAvisos'
+import { ChevronRight, ArrowLeft, Download, FileText } from '@lucide/vue'
 import { formatarData, iniciais } from '@/utils/formatacao'
 import { useRoute } from 'vue-router'
 import CabecalhoPaciente from '@/components/prontuario/CabecalhoPaciente.vue'
@@ -109,7 +113,7 @@ import PerfilTransfusional from '@/components/prontuario/PerfilTransfusional.vue
 
 export default defineComponent({
   name: 'ProntuarioView',
-  components: { PageHeader, CampoData, ChevronRight, ArrowLeft, FileText, CabecalhoPaciente, PerfilTransfusional, HistoricoPaciente },
+  components: { PageHeader, CampoData, ChevronRight, ArrowLeft, Download, FileText, CabecalhoPaciente, PerfilTransfusional, HistoricoPaciente },
   setup() {
     const nome = ref('')
     const dataNascimento = ref('')
@@ -169,7 +173,26 @@ export default defineComponent({
 
     watch(pacienteId, carregarPaciente, { immediate: true })
 
+    const exportando = ref(false)
+    async function exportarExcel() {
+      exportando.value = true
+      try {
+        const { blob, nome } = await exportarProntuarios()
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(blob)
+        link.download = nome
+        link.click()
+        URL.revokeObjectURL(link.href)
+      } catch (e) {
+        avisar('erro', (e as Error).message)
+      } finally {
+        exportando.value = false
+      }
+    }
+
     return {
+      exportando,
+      exportarExcel,
       traduzirAboRh,
       traduzirRaca,
       nome,
