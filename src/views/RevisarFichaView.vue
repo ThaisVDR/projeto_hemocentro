@@ -146,6 +146,9 @@
           :editavel="revisaoEhMinha && !finalizada"
           :salvar="salvarRascunho"
           :dados="[ficha.identificacao]"
+          :pendencias="() => pendenciasIdentificacao(ficha.identificacao)"
+          :vazio="() => [fichaVazia().identificacao]"
+          @editando="marcarSecao(1, 'Identificação do receptor', $event)"
         >
           <div class="grade">
             <div class="grade__inteira nome-paciente">
@@ -411,6 +414,9 @@
           :editavel="revisaoEhMinha && !finalizada"
           :salvar="salvarRascunho"
           :dados="[ficha.transfusoes, ficha.transfusoesConferencia]"
+          :pendencias="pendenciasDaTabela"
+          :vazio="() => { const v = fichaVazia(); return [v.transfusoes, v.transfusoesConferencia] }"
+          @editando="marcarSecao(2, 'Ficha transfusional', $event)"
         >
           <div class="tabela-rolavel" @focusin="pagina = 1">
             <table class="tabela">
@@ -494,12 +500,14 @@
                   <td>
                     <select
                       v-model="x.linha.grsRhd"
+                      :aria-invalid="foraDaLista(x.linha.grsRhd, gruposRh)"
                       @change="marcarEditado(ficha.transfusoesConferencia)"
                     >
                       <option :value="null">—</option>
                       <option
-                        v-if="x.linha.grsRhd && !gruposRh.includes(x.linha.grsRhd)"
+                        v-if="foraDaLista(x.linha.grsRhd, gruposRh)"
                         :value="x.linha.grsRhd"
+                        hidden
                       >
                         {{ x.linha.grsRhd }}
                       </option>
@@ -561,15 +569,16 @@
                   <td>
                     <select
                       v-model="x.linha.instituicaoDestino"
+                      :aria-invalid="
+                        foraDaLista(x.linha.instituicaoDestino, instituicoes)
+                      "
                       @change="escolherInstituicao(x.linha)"
                     >
                       <option :value="null">—</option>
                       <option
-                        v-if="
-                          x.linha.instituicaoDestino &&
-                          !instituicoes.includes(x.linha.instituicaoDestino)
-                        "
+                        v-if="foraDaLista(x.linha.instituicaoDestino, instituicoes)"
                         :value="x.linha.instituicaoDestino"
+                        hidden
                       >
                         {{ x.linha.instituicaoDestino }}
                       </option>
@@ -585,6 +594,7 @@
                   <td>
                     <CampoColaborador
                       v-model="x.linha.responsavelLiberacao"
+                      :disabled="!!x.t"
                       @update:model-value="
                         marcarEditado(ficha.transfusoesConferencia)
                       "
@@ -652,6 +662,9 @@
           :editavel="revisaoEhMinha && !finalizada"
           :salvar="salvarRascunho"
           :dados="[pesquisa]"
+          :pendencias="() => pendenciasBioRad(pesquisa)"
+          :vazio="() => [fichaVazia().pesquisas.find((p) => p.documento === pesquisa.documento) ?? {}]"
+          @editando="marcarSecao(i + 3, pesquisa.documento, $event)"
         >
           <details
             v-if="kitsNoBanco(pesquisa.documento).length && ficha.pesquisas.findIndex((p) => p.documento === pesquisa.documento) === i"
@@ -659,7 +672,8 @@
           >
             <summary>
               Já no prontuário: {{ kitsNoBanco(pesquisa.documento).length }}
-              {{ pesquisa.documento }}. O da ficha nova está logo abaixo.
+              {{ pesquisa.documento }}. Com a mesma data, o que você preencher abaixo
+              completa ou corrige esse registro ao aprovar.
             </summary>
             <SecaoKits
               :tipo="
@@ -679,12 +693,38 @@
               v-bind="eventos(pesquisa.loteKit)"
             />
             <CampoRevisao
-              :campo="pesquisa.grupoAntigenos"
-              v-bind="eventos(pesquisa.grupoAntigenos)"
+              :campo="pesquisa.gs"
+              :opcoes="opcoesGrupo"
+              v-bind="eventos(pesquisa.gs)"
+            />
+            <CampoRevisao
+              :campo="pesquisa.rh"
+              :opcoes="opcoesPositivoNegativo"
+              v-bind="eventos(pesquisa.rh)"
+            />
+            <CampoRevisao
+              :campo="pesquisa.tad"
+              :opcoes="opcoesTeste"
+              v-bind="eventos(pesquisa.tad)"
+            />
+            <CampoRevisao
+              :campo="pesquisa.pai"
+              :opcoes="opcoesTeste"
+              v-bind="eventos(pesquisa.pai)"
             />
             <CampoRevisao
               :campo="pesquisa.interpretacao"
               v-bind="eventos(pesquisa.interpretacao)"
+            />
+            <CampoRevisao
+              v-if="pesquisa.documento === 'ID-DiaPanel'"
+              :campo="pesquisa.tecnica"
+              v-bind="eventos(pesquisa.tecnica)"
+            />
+            <CampoRevisao
+              v-else
+              :campo="pesquisa.observacao"
+              v-bind="eventos(pesquisa.observacao)"
             />
           </div>
           <div class="tabela-rolavel" @focusin="pagina = pesquisa.pagina">
@@ -738,6 +778,9 @@
           :editavel="revisaoEhMinha && !finalizada"
           :salvar="salvarRascunho"
           :dados="[ih]"
+          :pendencias="() => pendenciasImunohematologia(ih)"
+          :vazio="() => [fichaVazia().imunohematologias[0]]"
+          @editando="marcarSecao(ficha.pesquisas.length + 3 + j, 'Pesquisa imuno-hematológica', $event)"
         >
           <details
             v-if="j === 0 && vinculo && vinculo.pesquisasImunoHematologicas.length"
@@ -745,8 +788,9 @@
           >
             <summary>
               Já no prontuário:
-              {{ vinculo.pesquisasImunoHematologicas.length }} pesquisa(s). A da
-              ficha nova está logo abaixo.
+              {{ vinculo.pesquisasImunoHematologicas.length }} pesquisa(s). Com a
+              mesma data, o que você preencher abaixo completa ou corrige essa
+              pesquisa ao aprovar.
             </summary>
             <SecaoPesquisas :pesquisas="vinculo.pesquisasImunoHematologicas" />
           </details>
@@ -950,6 +994,12 @@
             Inicie ou assuma a revisão (no topo da página) para salvar, recusar
             ou aprovar.
           </small>
+          <small v-else-if="secoesAbertas.length && !finalizada" class="acoes__aviso">
+            Salve ou cancele as seções abertas antes de aprovar: {{ secoesAbertas.join(", ") }}.
+            <button type="button" class="acoes__ir" @click="mostrarOndeFalta">
+              Mostrar onde
+            </button>
+          </small>
           <small v-else-if="falta" class="acoes__aviso">
             Indique se a ficha é de um paciente já cadastrado (na Identificação)
             antes de aprovar.
@@ -1016,6 +1066,21 @@
     @selecionar="vincularPaciente"
     @fechar="pesquisandoPaciente = false"
   />
+  <DialogoResumoAprovacao
+    v-if="resumo"
+    :previa="resumo.previa"
+    :nome="ficha.identificacao.nome.valor ?? ''"
+    @confirmar="responderResumo(true)"
+    @fechar="responderResumo(false)"
+  />
+  <DialogoConfirmacao
+    v-if="saindo"
+    titulo="Sair sem salvar?"
+    texto="Há alterações nesta ficha que ainda não foram salvas. Se sair agora, elas serão perdidas."
+    rotulo-confirmar="Sair sem salvar"
+    @confirmar="responderSaida(true)"
+    @fechar="responderSaida(false)"
+  />
   <DialogoPendencia
     v-if="pendenciando"
     @confirmar="confirmarPendencia"
@@ -1044,7 +1109,7 @@ import {
   ref,
   watch,
 } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from "vue-router";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -1112,6 +1177,8 @@ import {
 } from "@/domain/revisao";
 import {
   aprovarFicha,
+  previaAprovacao,
+  PreviaAprovacaoApi,
   buscarFicha,
   recusarFicha,
   salvarAlteracoes,
@@ -1129,6 +1196,13 @@ import {
   TransfusaoApi,
 } from "@/services/api";
 import DialogoPesquisarPaciente from "@/components/revisao/DialogoPesquisarPaciente.vue";
+import DialogoResumoAprovacao from "@/components/revisao/DialogoResumoAprovacao.vue";
+import {
+  pendenciasBioRad,
+  pendenciasIdentificacao,
+  pendenciasImunohematologia,
+  pendenciasTransfusoes,
+} from "@/domain/pendenciasSecao";
 import SecaoKits from "@/components/ficha-completa/SecaoKits.vue";
 import SecaoPesquisas from "@/components/ficha-completa/SecaoPesquisas.vue";
 import {
@@ -1213,6 +1287,7 @@ export default defineComponent({
     DialogoRecusa,
     DialogoPendencia,
     DialogoConfirmacao,
+    DialogoResumoAprovacao,
   },
   setup() {
     const rota = useRoute();
@@ -1564,9 +1639,26 @@ export default defineComponent({
 
     watch(fichaId, carregar, { immediate: true });
 
-    // Evita perder uma revisão em andamento ao fechar ou recarregar a página.
+    // Há algo diferente do que está gravado no backend (só conta para quem está revisando).
+    const temAlteracoes = () =>
+      revisaoEhMinha.value && !finalizada.value && alteracoesPendentes().length > 0;
+
+    // Sair por link ou pelo voltar do navegador com alterações não salvas: pergunta antes.
+    const saindo = ref<((sair: boolean) => void) | null>(null);
+    function confirmarSaida() {
+      if (!temAlteracoes()) return true;
+      return new Promise<boolean>((resolver) => { saindo.value = resolver; });
+    }
+    function responderSaida(sair: boolean) {
+      saindo.value?.(sair);
+      saindo.value = null;
+    }
+    onBeforeRouteLeave(confirmarSaida);
+    onBeforeRouteUpdate(confirmarSaida);
+
+    // Fechar ou recarregar a aba com alterações não salvas: o navegador pergunta.
     function avisarAntesDeSair(evento: BeforeUnloadEvent) {
-      if (conferencia.value.resolvidos > 0 && !finalizada.value) {
+      if (temAlteracoes()) {
         evento.preventDefault();
         evento.returnValue = "";
       }
@@ -1677,6 +1769,20 @@ export default defineComponent({
       ];
     });
 
+    // Conferência ao salvar a tabela: linha já no prontuário e fechada não é conferida (na aprovação volta ao
+    // valor do banco); na aberta em "Editar", o responsável não muda e também não é conferido.
+    function pendenciasDaTabela() {
+      const noBanco = (vinculo.value?.transfusoes ?? []).map((t) => t.numeroDoacao);
+      const numero = (l: TransfusaoRevisao) => l.numeroDoacao?.trim() ?? "";
+      // Doação lida duas vezes (mesma tabela em duas páginas): só a primeira linha aparece na tela
+      const linhas = ficha.transfusoes.filter(
+        (l, i, todas) =>
+          !noBanco.includes(numero(l)) ||
+          (editandoTransfusoes.value.includes(numero(l)) && todas.findIndex((o) => numero(o) === numero(l)) === i),
+      );
+      return pendenciasTransfusoes(linhas, { grsRhd: Object.values(ROTULO_ABO_RH) as string[], instituicaoDestino: instituicoes.value }, noBanco);
+    }
+
     function editarTransfusao(t: TransfusaoApi) {
       const linha = ficha.transfusoes.find((l) => l.numeroDoacao?.trim() === t.numeroDoacao);
       if (linha) Object.assign(linha, transfusaoDoBanco(t));
@@ -1749,44 +1855,35 @@ export default defineComponent({
       await nextTick();
       document
         .querySelector(
-          ".revisao--erros .campo--erro, .revisao--erros .campo--incerto, .semelhante--erro",
+          ".revisao--erros .campo--erro, .revisao--erros .campo--incerto, .semelhante--erro, .revisao--erros .secao--editando",
         )
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
-    // PAI, prova cruzada, TAD, autocontrole e DC-Screening sem resultado são gravados como NR (não realizado),
-    // e não como vazio. A fenotipagem pode continuar vazia.
-    function preencherTestesVazios(): number {
-      let preenchidos = 0;
-      ficha.transfusoes
-        .filter((linha) =>
-          Object.values(linha).some((v) => v !== null && v !== ""),
-        )
-        .forEach((linha) => {
-          if (!linha.testesPai) {
-            linha.testesPai = "NAO_REALIZADO";
-            preenchidos++;
-          }
-          if (!linha.provaCruzada) {
-            linha.provaCruzada = "NAO_REALIZADO";
-            preenchidos++;
-          }
-        });
-      // Só nas pesquisas que já existem: ficha sem a página 4 não ganha uma pesquisa só com NR.
-      const testes = ficha.imunohematologias
-        .filter((ih) => ih.indice !== undefined)
-        .flatMap((ih) => [ih.pai, ih.tad, ih.autocontrole, ih.dcScreening]);
-      testes
-        .filter((campo) => !campo.valor)
-        .forEach((campo) => {
-          editarCampo(campo, "NAO_REALIZADO");
-          preenchidos++;
-        });
-      return preenchidos;
+    // Seções abertas em edição (Salvar/Cancelar): o Aprovar fica travado até salvar ou cancelar todas.
+    const editandoSecoes = reactive(new Map<number, string>());
+    function marcarSecao(numero: number, titulo: string, editando: boolean) {
+      if (editando) editandoSecoes.set(numero, `${numero}. ${titulo}`);
+      else editandoSecoes.delete(numero);
+    }
+    const secoesAbertas = computed(() =>
+      [...editandoSecoes.entries()].sort((a, b) => a[0] - b[0]).map(([, titulo]) => titulo),
+    );
+
+    // Resumo do que o aprovar vai gravar; a aprovação só segue se a revisora confirmar.
+    const resumo = ref<{ previa: PreviaAprovacaoApi; responder: (ok: boolean) => void } | null>(null);
+    function responderResumo(ok: boolean) {
+      resumo.value?.responder(ok);
+      resumo.value = null;
     }
 
     async function aprovar() {
       if (!fichaId.value) return;
+      if (secoesAbertas.value.length) {
+        avisar("erro", `Salve ou cancele as seções abertas antes de aprovar: ${secoesAbertas.value.join(", ")}.`);
+        mostrarOndeFalta();
+        return;
+      }
       if (pendentes.value) {
         avisar(
           "erro",
@@ -1810,12 +1907,7 @@ export default defineComponent({
         const linha = ficha.transfusoes.find((l) => l.numeroDoacao?.trim() === t.numeroDoacao);
         if (linha && !editandoTransfusoes.value.includes(t.numeroDoacao)) Object.assign(linha, transfusaoDoBanco(t));
       });
-      const preenchidos = preencherTestesVazios();
-      if (preenchidos > 0)
-        avisar(
-          "info",
-          `${preenchidos} teste(s) sem resultado gravado(s) como NR — não realizado.`,
-        );
+      // Testes sem resultado viram NR no backend, só ao aprovar (o resumo avisa quantos)
       salvando.value = true;
       try {
         // O backend aprova o que está gravado nele: primeiro salva as correções pendentes.
@@ -1824,6 +1916,12 @@ export default defineComponent({
           await salvarAlteracoes(fichaId.value, alteracoes);
           marcarComoSalvo(alteracoes);
         }
+
+        const previa = await previaAprovacao(fichaId.value, pacienteEscolhido.value ?? null);
+        const confirmou = await new Promise<boolean>((responder) => {
+          resumo.value = { previa, responder };
+        });
+        if (!confirmou) return;
 
         const resultado = await aprovarFicha(
           fichaId.value,
@@ -1954,6 +2052,17 @@ export default defineComponent({
     }
 
     return {
+      fichaVazia: criarFichaVazia,
+      pendenciasIdentificacao,
+      pendenciasTransfusoes,
+      pendenciasBioRad,
+      pendenciasImunohematologia,
+      marcarSecao,
+      secoesAbertas,
+      resumo,
+      responderResumo,
+      saindo,
+      responderSaida,
       mostrarErros,
       mostrarOndeFalta,
       pendencia,
@@ -2015,6 +2124,7 @@ export default defineComponent({
       escolhas,
       pdfOculto,
       linhasTransfusao,
+      pendenciasDaTabela,
       colunasTransfusao: ["Data do envio", "Hemocomp.", "Nº da doação", "GR.S/RhD", "Vol (ml)", "PAI",
         "Prova cruzada", "Destino", "Instituição", "Responsável"],
       editarTransfusao,
@@ -2034,6 +2144,8 @@ export default defineComponent({
       traduzirResultadoTeste,
       instituicoes,
       escolherInstituicao,
+      foraDaLista: (valor: string | null, lista: string[]) =>
+        !!valor && !lista.includes(valor),
       antigenos: ANTIGENOS_FICHA_FENOTIPAGEM,
       reacoes: REACOES,
       colunasReacao: ["coombs", "enzima", "frio"] as const,
@@ -2061,6 +2173,9 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.tabela select[aria-invalid="true"] {
+  border-color: var(--cor-primaria);
+}
 .revisao {
   display: flex;
   flex-direction: column;
@@ -2081,7 +2196,8 @@ export default defineComponent({
   color: #c62828;
 }
 
-.semelhante--erro {
+.semelhante--erro,
+.revisao--erros .secao--editando {
   outline: 2px solid #c62828;
   outline-offset: 2px;
 }

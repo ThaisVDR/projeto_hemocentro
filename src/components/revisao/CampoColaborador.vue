@@ -1,8 +1,9 @@
 <template>
   <div class="campo-colaborador">
-    <CampoBusca :model-value="modelValue" :opcoes="nomes" placeholder="Digite 2 letras…"
+    <input v-if="disabled" :value="modelValue" disabled />
+    <CampoBusca v-else :model-value="modelValue" :opcoes="nomes" placeholder="Digite 2 letras…"
       @update:model-value="valor => $emit('update:modelValue', valor)" @foco="emFoco = true" @sair="aoSair" />
-    <button v-if="podeCadastrar && !emFoco" type="button" class="campo-colaborador__cadastrar" :disabled="cadastrando"
+    <button v-if="podeCadastrar && !emFoco && !disabled" type="button" class="campo-colaborador__cadastrar" :disabled="cadastrando"
       @click="confirmando = true">
       + Cadastrar
     </button>
@@ -28,7 +29,9 @@ export default defineComponent({
   name: 'CampoColaborador',
   components: { CampoBusca, DialogoConfirmacao },
   props: {
-    modelValue: { type: String as PropType<string | null>, default: null }
+    modelValue: { type: String as PropType<string | null>, default: null },
+    // Transfusão já gravada aberta em "Editar": o responsável não muda
+    disabled: { type: Boolean, default: false }
   },
   emits: ['update:modelValue'],
   setup(props, { emit }) {

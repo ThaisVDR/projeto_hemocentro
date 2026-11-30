@@ -55,6 +55,13 @@ function reacaoValida(valor: string | null): Reacao | null {
 
 function preencherKit(pesquisa: PesquisaBioRadRevisao, kit: KitExtraidoApi): void {
   sugerir(pesquisa.data, kit.dataPesquisa)
+  sugerir(pesquisa.gs, kit.gs)
+  sugerir(pesquisa.rh, textoFatorRh(kit.rh))
+  sugerirTeste(pesquisa.tad, kit.tad)
+  sugerirTeste(pesquisa.pai, kit.pai)
+  sugerir(pesquisa.loteKit, kit.lote)
+  sugerir(pesquisa.tecnica, kit.tecnica)
+  sugerir(pesquisa.observacao, kit.observacao)
   sugerir(pesquisa.interpretacao, kit.interpretacao)
   for (const reacao of pesquisa.reacoes) {
     if (reacao.celula === 'Autocontrole') {
@@ -88,6 +95,7 @@ function pesquisaDaExtracao(lida: FichaExtraidaApi['pesquisas'][number], indice:
   sugerir(ih.amostra, lida.amostra)
   sugerir(ih.metodologia, lida.metodologia)
   sugerir(ih.observacao, lida.observacao)
+  sugerir(ih.solicitante, lida.solicitante)
 
   // Fenotipagem lida pela IA → grade da tela. Resultado fora da lista (0, w, 1+ a 4+, nt, NR) fica de fora.
   for (const { antigeno, resultado } of lida.fenotipagem ?? []) {
@@ -243,7 +251,7 @@ export function alteracoesDasTransfusoes(antes: TransfusaoRevisao[], agora: Tran
 
 type CampoPesquisa = keyof Pick<ImunohematologiaRevisao,
   'grupoSanguineo' | 'fatorRh' | 'dFraco' | 'pai' | 'tad' | 'autocontrole' | 'dcScreening' |
-  'observacao' | 'amostra' | 'metodologia' | 'dataExame' | 'responsavelTecnico'>
+  'observacao' | 'amostra' | 'metodologia' | 'dataExame' | 'solicitante' | 'responsavelTecnico'>
 
 // Campo da página 4 na tela → campo da pesquisa no backend (PesquisaExtraida).
 const CAMPOS_PESQUISA: Record<CampoPesquisa, string> = {
@@ -258,6 +266,7 @@ const CAMPOS_PESQUISA: Record<CampoPesquisa, string> = {
   amostra: 'amostra',
   metodologia: 'metodologia',
   dataExame: 'dataPesquisa',
+  solicitante: 'solicitante',
   responsavelTecnico: 'responsavel'
 }
 
@@ -332,6 +341,13 @@ function kitParaApi(pesquisa: PesquisaBioRadRevisao) {
   const autocontrole = pesquisa.reacoes.find(r => r.celula === 'Autocontrole')
   return {
     dataPesquisa: pesquisa.data.valor || null,
+    gs: pesquisa.gs.valor || null,
+    rh: pesquisa.rh.valor?.toUpperCase() || null,
+    tad: pesquisa.tad.valor || null,
+    pai: pesquisa.pai.valor || null,
+    lote: pesquisa.loteKit.valor?.trim() || null,
+    tecnica: pesquisa.tecnica.valor?.trim() || null,
+    observacao: pesquisa.observacao.valor?.trim() || null,
     interpretacao: pesquisa.interpretacao.valor?.trim() || null,
     autocontroleLissCoombs: autocontrole?.coombs ?? null,
     autocontroleEnzima: autocontrole?.enzima ?? null,
@@ -366,7 +382,7 @@ export function alteracoesDosKits(
     if (posicao < 0) {
       alteracoes.push({
         campo: `kits[${proximaPosicao}]`,
-        valor: { tipo, gs: null, rh: null, tad: null, pai: null, tecnica: null, observacao: null, ...novo, pagina: pesquisa.pagina }
+        valor: { tipo, ...novo, pagina: pesquisa.pagina }
       })
       proximaPosicao++
       return
@@ -426,7 +442,12 @@ export function fichaParaEnvio(ficha: FichaEmRevisao) {
       documento: x.documento,
       data: valor(x.data),
       loteKit: valor(x.loteKit),
-      grupoAntigenos: valor(x.grupoAntigenos),
+      gs: valor(x.gs),
+      rh: valor(x.rh),
+      tad: valor(x.tad),
+      pai: valor(x.pai),
+      tecnica: valor(x.tecnica),
+      observacao: valor(x.observacao),
       interpretacao: valor(x.interpretacao),
       reacoes: x.reacoes
     })),
