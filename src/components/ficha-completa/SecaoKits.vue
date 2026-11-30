@@ -14,8 +14,9 @@
         <CampoFicha v-else rotulo="Observação (DiaCell)" :valor="kit.observacao" />
         <CampoFicha rotulo="Grupo sanguíneo (GS)" :valor="kit.gs" />
         <CampoFicha rotulo="Fator Rh" :valor="traduzirRh(kit.rh)" />
-        <CampoFicha rotulo="TAD" :valor="kit.tad" />
-        <CampoFicha rotulo="PAI" :valor="kit.pai" />
+        <CampoFicha rotulo="TAD" :valor="traduzirResultadoTeste(kit.tad)" />
+        <CampoFicha rotulo="PAI" :valor="traduzirResultadoTeste(kit.pai)" />
+        <CampoFicha rotulo="Lote do kit" :valor="kit.lote" />
         <CampoFicha rotulo="Autocontrole LISS/Coombs" :valor="kit.autocontroleLissCoombs" />
         <CampoFicha rotulo="Autocontrole enzima" :valor="kit.autocontroleEnzima" />
         <CampoFicha rotulo="Autocontrole frio (4 °C)" :valor="kit.autocontroleFrio" />
@@ -43,7 +44,7 @@
 <script lang="ts">
 import { computed, defineComponent, PropType } from 'vue'
 import { KitIdApi } from '@/services/api'
-import { traduzirRh } from '@/domain/traducao'
+import { traduzirResultadoTeste, traduzirRh } from '@/domain/traducao'
 import { formatarData, textoOrigem } from '@/utils/formatacao'
 import CampoFicha from './CampoFicha.vue'
 import FamiliaDocumental from './FamiliaDocumental.vue'
@@ -81,7 +82,7 @@ export default defineComponent({
       return props.tipo === 'DIACELL' ? CELULAS_DIACELL[numero - 1] ?? String(numero) : String(numero)
     }
 
-    return { texto, rotuloCelula, traduzirRh, formatarData, textoOrigem }
+    return { texto, rotuloCelula, traduzirResultadoTeste, traduzirRh, formatarData, textoOrigem }
   }
 })
 </script>

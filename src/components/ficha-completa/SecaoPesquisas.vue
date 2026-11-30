@@ -24,8 +24,14 @@
         <CampoFicha rotulo="Globulina humana TAD" :valor="traduzirResultadoTeste(p.tad)" />
         <CampoFicha rotulo="Método" :valor="p.metodologia" />
         <CampoFicha rotulo="Amostra" :valor="p.amostra" />
+        <CampoFicha rotulo="Solicitante" :valor="p.solicitante" />
         <CampoFicha rotulo="Responsável" :valor="p.responsavel" />
-        <CampoFicha rotulo="Especificidade de anticorpos irregulares" :valor="p.especificidade" />
+        <CampoFicha
+          rotulo="Anticorpos identificados"
+          :valor="p.anticorpos?.length
+            ? p.anticorpos.map(a => [a.especificidade, a.classe === 'IGM' ? 'IgM' : a.classe && 'IgG', a.data && formatarData(a.data)].filter(Boolean).join(' • ')).join('; ')
+            : p.especificidade"
+        />
         <CampoFicha rotulo="Interpretação" :valor="p.interpretacao" />
         <CampoFicha rotulo="Observação" :valor="p.observacao" />
       </dl>
